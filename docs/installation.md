@@ -248,7 +248,7 @@ directory:
   "schema": 1,
   "name": "repolens",
   "upstream": "https://github.com/<owner>/repository-lens",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "commit": "<40-hex upstream commit SHA>",
   "tree": "<40-hex git tree hash of that commit's root: git rev-parse <commit>^{tree}>",
   "path": "tools/repolens",
