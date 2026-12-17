@@ -7,6 +7,20 @@ All notable changes to repolens are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-18
+
+Catalogue additions only; no code or behaviour change outside the `lessons` tool.
+
+### Added
+- Eight lessons in `repolens/lessons/catalogue.json` (277 in all): PG-026 partitions are not
+  covered by the parent's RLS when queried by name; PG-027 a RESTRICTIVE `WITH CHECK` that
+  depends on a row written later; PG-028 a hash chain over `timestamptz::text` depends on the
+  session TimeZone and forks under concurrency; SC-009 an auth bypass gated on
+  `NODE_ENV === 'production'` fails open; SC-010 a materialised access table fed only by INSERT
+  triggers keeps revoked access; OP-008 Docker-published ports bypass ufw; OP-009 passwords in
+  argv are visible through `ps`; TS-013 an ESM entry-point check on `argv[1].endsWith(...)` is
+  false under tsx. The regex recipes among them run under `repolens report --only lessons`.
+
 ## [0.8.0] - 2026-12-18
 
 The stack-depth audit (merged as PR #16), the follow-ups from a field evaluation on a large
@@ -742,7 +756,8 @@ function lens, owners/capability index, the change-impact tracer, the built-in
 security/performance/migration checks, docstring coverage and code-reference builds,
 generated-artefact hooks, validation gates, the unified findings report and `repolens init`.
 
-[Unreleased]: https://github.com/gagneet/repository-lens/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/gagneet/repository-lens/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/gagneet/repository-lens/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/gagneet/repository-lens/compare/bc0a10a...v0.8.0
 [0.3.0]: https://github.com/gagneet/repository-lens/compare/f73033c...bc0a10a
 [0.2.0]: https://github.com/gagneet/repository-lens/commit/f73033c

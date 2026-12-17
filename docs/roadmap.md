@@ -1,6 +1,6 @@
 # Roadmap and explicit gaps
 
-This roadmap describes the code that exists in the current `0.8.0` release and the
+This roadmap describes the code that exists in the current `0.8.1` release and the
 work that remains. It is intentionally conservative: a detector is listed as complete
 only when the repository has an implementation and a regression test for its stated
 boundary.

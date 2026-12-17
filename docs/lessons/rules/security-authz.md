@@ -12,6 +12,8 @@
 | SC-006 | critical | Approval granted on the strength of a public fact |
 | SC-007 | low | 403 versus 404, and error-code classification |
 | SC-008 | medium | Rate-limit and trusted-proxy configuration |
+| SC-009 | critical | An auth bypass gated on `NODE_ENV === 'production'` fails open when NODE_ENV is unset or misspelt |
+| SC-010 | high | A materialised access table fed only by INSERT triggers never forgets: revocation keeps access |
 
 ## SC-001 — BOLA/IDOR: an object fetched by id with no ownership or tenant check
 
@@ -164,3 +166,41 @@
 **Evidence.** memory: pattern_a_repair_arms_everything_that_shared_the_break
 
 **Sources.** <https://www.uvicorn.org/deployment/#proxies-and-forwarded-headers>
+
+## SC-009 — An auth bypass gated on `NODE_ENV === 'production'` fails open when NODE_ENV is unset or misspelt
+
+*Severity:* **critical** · *Stacks:* node, typescript, auth
+
+**Symptom.** A development session (a fixed, authenticated user) is served by any process whose NODE_ENV is not exactly 'production': unset, 'prod', 'Production'.
+
+**Root cause.** A deny-list: the guard names the one environment where the bypass is forbidden, so every other value, including none, enables it. Node does not set NODE_ENV.
+
+**Resolution.** Inverted to an allow-list: the dev session only when NODE_ENV is exactly 'development' or 'test'; otherwise the missing identity-provider config is a startup error. Deployments that want the dev session set NODE_ENV explicitly.
+
+**Prevention.** Every bypass (auth, CSRF, TLS, rate limits) is opt-in by an exact allow-listed value, and fails closed at startup otherwise.
+
+**How it is checked.**
+
+- `regex`: `NODE_ENV\s*[!=]==?\s*['"]production['"]`
+- `test`: start the server with NODE_ENV unset and no IdP config; expect it to refuse
+
+**Evidence.** 5dc7fa0 (2026-09-18); apps/api/src/server.ts; code review (Amazon Q)
+
+## SC-010 — A materialised access table fed only by INSERT triggers never forgets: revocation keeps access
+
+*Severity:* **high** · *Stacks:* postgresql, rls, triggers
+
+**Symptom.** Removing someone's compliance role left them reading every case in the tenant; moving a share grant to another case left the old case open.
+
+**Root cause.** The access table was filled when a case or grant was created. Nothing ran when the role was revoked, and the UPDATE path upserted the NEW key without deleting the OLD one.
+
+**Resolution.** Triggers on every source table for INSERT, UPDATE and DELETE; UPDATE deletes the OLD row first; role changes rebuild that membership's role-derived rows.
+
+**Prevention.** For each denormalised authorisation row, list every source table and every write to it, including revocation, expiry and key changes, and write a test that revokes and expects access to disappear.
+
+**How it is checked.**
+
+- `review`: for each trigger writing an access table: does it fire on UPDATE and DELETE, and does UPDATE remove the OLD key?
+- `test`: grant → assert visible → revoke → assert invisible, for each access source
+
+**Evidence.** 5dc7fa0 (2026-09-18); db/migrations/0008_isolation_hardening.sql §5

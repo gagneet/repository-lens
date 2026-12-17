@@ -80,10 +80,10 @@ and run it against any number of repositories. The examples use a sibling layout
 ```bash
 git clone https://github.com/gagneet/repository-lens.git ~/source/repository-lens
 cd ~/source/repository-lens
-git checkout v0.8.0                     # or stay on master to follow fixes
+git checkout v0.8.1                     # or stay on master to follow fixes
 python3.14 -m venv .venv                # any Python 3.11 to 3.14
 .venv/bin/pip install -e '.[stack,yaml]' -r requirements-ci.txt
-.venv/bin/repolens --version            # 0.8.0
+.venv/bin/repolens --version            # 0.8.1
 ```
 
 `stack` (tree-sitter, SQLGlot) is required for `analyze` and for a tree-sitter Function Lens;
@@ -98,10 +98,10 @@ Tested on Ubuntu 24.04 (Python 3.12) and 26.04 (Python 3.14):
 
 ```bash
 sudo apt-get install -y git pipx python3-venv        # macOS: brew install pipx
-pipx install 'repolens[stack,yaml] @ git+https://github.com/gagneet/repository-lens@v0.8.0'
+pipx install 'repolens[stack,yaml] @ git+https://github.com/gagneet/repository-lens@v0.8.1'
 pipx inject repolens ruff==0.17.8 bandit==1.9.4 pdoc==16.0.0   # scanners `report` and `docs build` call
 pipx ensurepath                                       # puts ~/.local/bin on PATH; open a new shell
-repolens --version                                    # 0.8.0
+repolens --version                                    # 0.8.1
 ```
 
 To upgrade, re-run both with the new tag (`pipx install --force …@<tag>`, then the
@@ -159,8 +159,8 @@ Install a pinned release from git; a tag names a version that `repolens --versio
 every report stamp agree with:
 
 ```bash
-pip install "repolens[stack] @ git+https://github.com/gagneet/repository-lens@v0.8.0"
-pip install -r https://raw.githubusercontent.com/gagneet/repository-lens/v0.8.0/requirements-ci.txt  # for `report`
+pip install "repolens[stack] @ git+https://github.com/gagneet/repository-lens@v0.8.1"
+pip install -r https://raw.githubusercontent.com/gagneet/repository-lens/v0.8.1/requirements-ci.txt  # for `report`
 repolens analyze --check --out .repolens/analysis
 ```
 

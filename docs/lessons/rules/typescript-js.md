@@ -16,6 +16,7 @@
 | TS-010 | medium | Integers above 2^53 lose precision in JSON |
 | TS-011 | high | `Number.isFinite(Number(x))` accepts null, '' and [] as zero |
 | TS-012 | high | A bounds check that is always true makes the rest of the condition dead |
+| TS-013 | medium | An ESM entry-point check on `argv[1].endsWith('server.js')` is false under tsx, so the dev server never listens |
 
 ## TS-001 — A wrong prop name in `.jsx` gives the child `undefined`, and gated UI disappears
 
@@ -243,3 +244,21 @@
 - `test`: per short-circuit guard, one case making the left operand false and asserting on the right
 
 **Evidence.** retirement_calculator_au (2026-09-20 audit): evaluateEngineGoal's passesConfidence returned true for a 99% target against a measured 1%
+
+## TS-013 — An ESM entry-point check on `argv[1].endsWith('server.js')` is false under tsx, so the dev server never listens
+
+*Severity:* **medium** · *Stacks:* node, typescript, esm, tsx
+
+**Symptom.** `tsx watch src/server.ts` exited cleanly without listening; the built `node dist/server.js` worked, so only production-like runs were ever exercised.
+
+**Root cause.** ESM has no `require.main === module`. The substitute compared the script path to a compiled filename, and tsx runs the `.ts` source.
+
+**Resolution.** `if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)`.
+
+**Prevention.** Compare `import.meta.url` with `pathToFileURL(process.argv[1])`, or keep the listen call in a separate entry file. Smoke-test the dev command in CI (start, curl /healthz).
+
+**How it is checked.**
+
+- `regex`: `argv\[1\][^\n]*endsWith\(`
+
+**Evidence.** 5dc7fa0 (2026-09-18); apps/api/src/server.ts
