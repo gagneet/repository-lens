@@ -104,7 +104,8 @@ pipx ensurepath                                       # puts ~/.local/bin on PAT
 repolens --version                                    # 0.8.0
 ```
 
-Upgrade later with the same `pipx install --force ... @<new tag>`. On a machine that keeps
+To upgrade, re-run both with the new tag (`pipx install --force …@<tag>`, then the
+`inject`, which a forced install drops). On a machine that keeps
 the checkout from step 1, `ln -s ~/source/repository-lens/.venv/bin/repolens ~/.local/bin/`
 gives the same `repolens` command, following the checkout as you pull.
 
