@@ -93,13 +93,28 @@ install is editable, so `git pull` updates the tool in place; reinstall only whe
 `pyproject.toml` or `requirements-ci.txt` changes, and recreate the venv after a Python
 upgrade ([docs/installation.md](docs/installation.md#after-a-python-upgrade)).
 
+Or install it once per machine, with no checkout, and use `repolens` from any folder.
+Tested on Ubuntu 24.04 (Python 3.12) and 26.04 (Python 3.14):
+
+```bash
+sudo apt-get install -y git pipx python3-venv        # macOS: brew install pipx
+pipx install 'repolens[stack,yaml] @ git+https://github.com/gagneet/repository-lens@v0.8.0'
+pipx inject repolens ruff==0.17.8 bandit==1.9.4 pdoc==16.0.0   # scanners `report` and `docs build` call
+pipx ensurepath                                       # puts ~/.local/bin on PATH; open a new shell
+repolens --version                                    # 0.8.0
+```
+
+Upgrade later with the same `pipx install --force ... @<new tag>`. On a machine that keeps
+the checkout from step 1, `ln -s ~/source/repository-lens/.venv/bin/repolens ~/.local/bin/`
+gives the same `repolens` command, following the checkout as you pull.
+
 ### 2. Run it from the other repository
 
 Work from the target repository's root and call the tool by path:
 
 ```bash
 cd ~/source/parapro
-RL=~/source/repository-lens/.venv/bin/repolens
+RL=repolens                  # or ~/source/repository-lens/.venv/bin/repolens
 
 $RL init --dry-run                      # first time: shows the repolens.toml it would write
 $RL init                                # writes repolens.toml, docs/repolens/ rules, .gitignore lines; never overwrites
