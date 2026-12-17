@@ -1,8 +1,8 @@
 {
  "title": "Technical Lessons Learnt — Next.js / TypeScript / Python / FastAPI / PostgreSQL / MongoDB",
  "schema_version": 1,
- "as_of": "2026-09-20",
- "content_hash": "9a666ef399e1eea4",
+ "as_of": "2026-12-18",
+ "content_hash": "e015c1a691dd97c4",
  "how_to_use": [
   "Each lesson is stack-level, not application-level: symptom → root cause → resolution → prevention → detection.",
   "severity uses the repolens vocabulary (critical/high/medium/low/info) and ranks the blast radius when the trap is hit, not how often.",

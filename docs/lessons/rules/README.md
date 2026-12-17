@@ -1,6 +1,6 @@
 # Lessons learnt — rule packs
 
-Exported from the catalogue (as of 2026-09-20, content 9a666ef399e1eea4).
+Exported from the catalogue (as of 2026-12-18, content e015c1a691dd97c4).
 
 | file | lessons |
 |---|---|
