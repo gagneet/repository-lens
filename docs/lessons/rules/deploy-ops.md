@@ -11,6 +11,8 @@
 | OP-005 | medium | Preflight ordering and interactive sudo mid-deploy |
 | OP-006 | medium | An install script that provisions only part of what the application needs |
 | OP-007 | high | Never rebuild or delete `.next` in the directory production is serving from |
+| OP-008 | high | Docker-published ports bypass ufw |
+| OP-009 | medium | Passwords in a connection URL or `-c` argument are readable by every user via `ps` |
 
 ## OP-001 — One job run by two schedulers
 
@@ -135,3 +137,43 @@
 - `review`: scripts running next build/rm .next in the served dir
 
 **Evidence.** memory: pattern_yarn1_upgrade_is_a_noop_for_transitive_deps
+
+## OP-008 — Docker-published ports bypass ufw
+
+*Severity:* **high** · *Stacks:* docker, ufw, linux
+
+**Symptom.** A dev compose file's `ports: ["5432:5432"]` and `["6379:6379"]` were reachable from the network on a host where ufw only allowed SSH and HTTP(S); Redis had no password and the Postgres password was in git.
+
+**Root cause.** Docker writes its own iptables rules (DOCKER chain) ahead of ufw's, so a published port is reachable regardless of ufw policy. `HOST:CONTAINER` without an address binds 0.0.0.0.
+
+**Resolution.** Bound every non-public published port to loopback: `127.0.0.1:5432:5432`.
+
+**Prevention.** Always write the host address in compose `ports`. Only the reverse proxy publishes on 0.0.0.0. Scan from another host after changes.
+
+**How it is checked.**
+
+- `regex`: `^\s*(-\s*)?ports:.*["'\[ ]\d+:\d+`
+- `shell`: `ss -ltnp | grep -v 127.0.0.1`
+
+**Evidence.** 5dc7fa0 (2026-09-18); docker-compose.yml
+
+**Sources.** <https://docs.docker.com/engine/network/packet-filtering-firewalls/>
+
+## OP-009 — Passwords in a connection URL or `-c` argument are readable by every user via `ps`
+
+*Severity:* **medium** · *Stacks:* postgresql, shell, linux
+
+**Symptom.** On a shared host, `psql postgres://postgres:<pw>@…` and `psql -c "ALTER ROLE … PASSWORD '<pw>'"` showed the superuser and app passwords in any user's process list.
+
+**Root cause.** A process's argv is world-readable (/proc/<pid>/cmdline); its environment is readable only by the same user.
+
+**Resolution.** URLs without passwords, the password in `PGPASSWORD`, and statements carrying secrets piped to psql on stdin through a shell builtin (`printf`).
+
+**Prevention.** Secrets travel in the environment, a 0600 file (`.pgpass`) or stdin, never argv, including in deploy and reset scripts.
+
+**How it is checked.**
+
+- `regex`: `psql[^\n]*://[^:/@\s]+:[^@\s]+@`
+- `regex`: `PASSWORD '\$\{?[A-Z_]+`
+
+**Evidence.** 5dc7fa0 (2026-09-18); deploy/lan/up.sh; code review (Amazon Q)

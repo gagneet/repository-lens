@@ -45,7 +45,7 @@
    "title": "TypeScript & JavaScript",
    "group": "frontend",
    "summary": "Language traps: dates, sorting, numbers, truthiness, types that lie.",
-   "count": 12
+   "count": 13
   },
   {
    "id": "frontend-testing",
@@ -101,14 +101,14 @@
    "title": "PostgreSQL: RLS & Tenancy",
    "group": "database",
    "summary": "Row-level security, tenant context, pooling, views.",
-   "count": 10
+   "count": 12
   },
   {
    "id": "postgres-schema",
    "title": "PostgreSQL: Schema, Types & Privileges",
    "group": "database",
    "summary": "Constraints, NULLs, types, ownership, timeouts.",
-   "count": 15
+   "count": 16
   },
   {
    "id": "alembic",
@@ -143,7 +143,7 @@
    "title": "Security & Authorisation",
    "group": "cross-cutting",
    "summary": "BOLA, mass assignment, effective roles, claims, credentials.",
-   "count": 8
+   "count": 10
   },
   {
    "id": "gates-ratchets",
@@ -171,7 +171,7 @@
    "title": "Deploy & Operations",
    "group": "tooling",
    "summary": "Schedulers, systemd, preflights, live builds.",
-   "count": 7
+   "count": 9
   },
   {
    "id": "secrets-test-isolation",
@@ -1672,6 +1672,33 @@
    ],
    "evidence": [
     "retirement_calculator_au (2026-09-20 audit): evaluateEngineGoal's passesConfidence returned true for a 99% target against a measured 1%"
+   ],
+   "sources": []
+  },
+  {
+   "id": "TS-013",
+   "category": "typescript-js",
+   "severity": "medium",
+   "stacks": [
+    "node",
+    "typescript",
+    "esm",
+    "tsx"
+   ],
+   "title": "An ESM entry-point check on `argv[1].endsWith('server.js')` is false under tsx, so the dev server never listens",
+   "symptom": "`tsx watch src/server.ts` exited cleanly without listening; the built `node dist/server.js` worked, so only production-like runs were ever exercised.",
+   "root_cause": "ESM has no `require.main === module`. The substitute compared the script path to a compiled filename, and tsx runs the `.ts` source.",
+   "resolution": "`if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)`.",
+   "prevention": "Compare `import.meta.url` with `pathToFileURL(process.argv[1])`, or keep the listen call in a separate entry file. Smoke-test the dev command in CI (start, curl /healthz).",
+   "detection": [
+    {
+     "kind": "regex",
+     "recipe": "argv\\[1\\][^\\n]*endsWith\\("
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "apps/api/src/server.ts"
    ],
    "sources": []
   },
@@ -4363,6 +4390,68 @@
    "sources": []
   },
   {
+   "id": "PG-026",
+   "category": "postgres-rls",
+   "severity": "critical",
+   "stacks": [
+    "postgresql",
+    "rls",
+    "partitioning"
+   ],
+   "title": "RLS on a partitioned table does not protect a partition queried by name",
+   "symptom": "Tenant B read tenant A's document history with `SELECT * FROM doc.section_version_p0`, while the same query on the parent returned nothing.",
+   "root_cause": "Row security policies on a partitioned parent apply only to queries through the parent. A partition queried directly is checked against its OWN policies (none) and its own grants. `GRANT … ON ALL TABLES IN SCHEMA` had granted every partition to the app role.",
+   "resolution": "Revoked all privileges on every partition from the application roles; the app only uses the parent, where privileges are checked. Added a coverage check that fails if the app role holds any privilege on a partition.",
+   "prevention": "Never grant partitions to an application role. Prefer per-table GRANTs over `ON ALL TABLES IN SCHEMA`, and extend the RLS coverage gate to partitions (`pg_class.relispartition`).",
+   "detection": [
+    {
+     "kind": "sql",
+     "recipe": "SELECT c.oid::regclass FROM pg_class c WHERE c.relispartition AND c.relkind IN ('r','p') AND has_table_privilege('<app_role>', c.oid, 'SELECT')"
+    },
+    {
+     "kind": "test",
+     "recipe": "as the app role, SELECT from one partition by name and expect insufficient_privilege"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "db/migrations/0008_isolation_hardening.sql §2"
+   ],
+   "sources": [
+    "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+   ]
+  },
+  {
+   "id": "PG-027",
+   "category": "postgres-rls",
+   "severity": "high",
+   "stacks": [
+    "postgresql",
+    "rls",
+    "triggers"
+   ],
+   "title": "A RESTRICTIVE `WITH CHECK` that depends on a row written later makes every insert fail",
+   "symptom": "`POST /cases` always returned an RLS violation: `new row violates row-level security policy \"case_relationship\"`. No test called the route, so CI stayed green.",
+   "root_cause": "The case's `WITH CHECK (can_access_case(id,'edit'))` reads a materialised access row that a trigger on `case_member` creates. The route inserted the case first and the member second, so at check time no access row existed yet.",
+   "resolution": "Generated the id first, inserted the membership row (whose trigger creates the access row), then the case.",
+   "prevention": "When a policy derives access from another table, write the access-granting row first, and cover every create route with a test that runs as the app role (never a superuser, which skips the check).",
+   "detection": [
+    {
+     "kind": "test",
+     "recipe": "API integration test for each create endpoint, as the non-owner app role"
+    },
+    {
+     "kind": "review",
+     "recipe": "for each RESTRICTIVE WITH CHECK, name the row that grants it and confirm writers create that row first"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "apps/api/src/routes/cases.ts"
+   ],
+   "sources": []
+  },
+  {
    "id": "PG-011",
    "category": "postgres-schema",
    "title": "`information_schema.data_type` reports citext, domains and enums as `USER-DEFINED`",
@@ -4734,6 +4823,36 @@
    "sources": [
     "https://www.postgresql.org/docs/16/sql-reassign-owned.html"
    ]
+  },
+  {
+   "id": "PG-028",
+   "category": "postgres-schema",
+   "severity": "high",
+   "stacks": [
+    "postgresql",
+    "audit",
+    "hash-chain"
+   ],
+   "title": "A hash chain over `timestamptz::text` depends on the session TimeZone, and forks under concurrency",
+   "symptom": "Recomputing an audit row's hash in a session with a different `TimeZone` gave a different digest; two concurrent inserts could both link to the same previous row.",
+   "root_cause": "`timestamptz::text` renders in the session's `TimeZone`. The trigger read the previous row with no lock, and ordered by `now()` (transaction start), so commit order and link order could differ.",
+   "resolution": "Take a per-tenant `pg_advisory_xact_lock`, set the timestamp with `clock_timestamp()` under the lock, hash a UTC `to_char` rendering, and include every column that carries meaning.",
+   "prevention": "Hash canonical text only: explicit UTC formatting, jsonb text, explicit separators (`concat_ws`). Serialise the link step. Test that the hash recomputes in a different TimeZone.",
+   "detection": [
+    {
+     "kind": "regex",
+     "recipe": "digest\\([^)]*::text"
+    },
+    {
+     "kind": "test",
+     "recipe": "insert under SET TimeZone='Australia/Sydney', recompute under UTC, compare"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "db/migrations/0008_isolation_hardening.sql §4"
+   ],
+   "sources": []
   },
   {
    "id": "AL-001",
@@ -5993,6 +6112,67 @@
    ]
   },
   {
+   "id": "SC-009",
+   "category": "security-authz",
+   "severity": "critical",
+   "stacks": [
+    "node",
+    "typescript",
+    "auth"
+   ],
+   "title": "An auth bypass gated on `NODE_ENV === 'production'` fails open when NODE_ENV is unset or misspelt",
+   "symptom": "A development session (a fixed, authenticated user) is served by any process whose NODE_ENV is not exactly 'production': unset, 'prod', 'Production'.",
+   "root_cause": "A deny-list: the guard names the one environment where the bypass is forbidden, so every other value, including none, enables it. Node does not set NODE_ENV.",
+   "resolution": "Inverted to an allow-list: the dev session only when NODE_ENV is exactly 'development' or 'test'; otherwise the missing identity-provider config is a startup error. Deployments that want the dev session set NODE_ENV explicitly.",
+   "prevention": "Every bypass (auth, CSRF, TLS, rate limits) is opt-in by an exact allow-listed value, and fails closed at startup otherwise.",
+   "detection": [
+    {
+     "kind": "regex",
+     "recipe": "NODE_ENV\\s*[!=]==?\\s*['\"]production['\"]"
+    },
+    {
+     "kind": "test",
+     "recipe": "start the server with NODE_ENV unset and no IdP config; expect it to refuse"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "apps/api/src/server.ts",
+    "code review (Amazon Q)"
+   ],
+   "sources": []
+  },
+  {
+   "id": "SC-010",
+   "category": "security-authz",
+   "severity": "high",
+   "stacks": [
+    "postgresql",
+    "rls",
+    "triggers"
+   ],
+   "title": "A materialised access table fed only by INSERT triggers never forgets: revocation keeps access",
+   "symptom": "Removing someone's compliance role left them reading every case in the tenant; moving a share grant to another case left the old case open.",
+   "root_cause": "The access table was filled when a case or grant was created. Nothing ran when the role was revoked, and the UPDATE path upserted the NEW key without deleting the OLD one.",
+   "resolution": "Triggers on every source table for INSERT, UPDATE and DELETE; UPDATE deletes the OLD row first; role changes rebuild that membership's role-derived rows.",
+   "prevention": "For each denormalised authorisation row, list every source table and every write to it, including revocation, expiry and key changes, and write a test that revokes and expects access to disappear.",
+   "detection": [
+    {
+     "kind": "review",
+     "recipe": "for each trigger writing an access table: does it fire on UPDATE and DELETE, and does UPDATE remove the OLD key?"
+    },
+    {
+     "kind": "test",
+     "recipe": "grant → assert visible → revoke → assert invisible, for each access source"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "db/migrations/0008_isolation_hardening.sql §5"
+   ],
+   "sources": []
+  },
+  {
    "id": "GT-001",
    "category": "gates-ratchets",
    "title": "A check dies in exactly three ways: ABSENT, DEFANGED, or BLIND",
@@ -6915,6 +7095,69 @@
    ],
    "evidence": [
     "memory: pattern_yarn1_upgrade_is_a_noop_for_transitive_deps"
+   ],
+   "sources": []
+  },
+  {
+   "id": "OP-008",
+   "category": "deploy-ops",
+   "severity": "high",
+   "stacks": [
+    "docker",
+    "ufw",
+    "linux"
+   ],
+   "title": "Docker-published ports bypass ufw",
+   "symptom": "A dev compose file's `ports: [\"5432:5432\"]` and `[\"6379:6379\"]` were reachable from the network on a host where ufw only allowed SSH and HTTP(S); Redis had no password and the Postgres password was in git.",
+   "root_cause": "Docker writes its own iptables rules (DOCKER chain) ahead of ufw's, so a published port is reachable regardless of ufw policy. `HOST:CONTAINER` without an address binds 0.0.0.0.",
+   "resolution": "Bound every non-public published port to loopback: `127.0.0.1:5432:5432`.",
+   "prevention": "Always write the host address in compose `ports`. Only the reverse proxy publishes on 0.0.0.0. Scan from another host after changes.",
+   "detection": [
+    {
+     "kind": "regex",
+     "recipe": "^\\s*(-\\s*)?ports:.*[\"'\\[ ]\\d+:\\d+"
+    },
+    {
+     "kind": "shell",
+     "recipe": "ss -ltnp | grep -v 127.0.0.1"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "docker-compose.yml"
+   ],
+   "sources": [
+    "https://docs.docker.com/engine/network/packet-filtering-firewalls/"
+   ]
+  },
+  {
+   "id": "OP-009",
+   "category": "deploy-ops",
+   "severity": "medium",
+   "stacks": [
+    "postgresql",
+    "shell",
+    "linux"
+   ],
+   "title": "Passwords in a connection URL or `-c` argument are readable by every user via `ps`",
+   "symptom": "On a shared host, `psql postgres://postgres:<pw>@…` and `psql -c \"ALTER ROLE … PASSWORD '<pw>'\"` showed the superuser and app passwords in any user's process list.",
+   "root_cause": "A process's argv is world-readable (/proc/<pid>/cmdline); its environment is readable only by the same user.",
+   "resolution": "URLs without passwords, the password in `PGPASSWORD`, and statements carrying secrets piped to psql on stdin through a shell builtin (`printf`).",
+   "prevention": "Secrets travel in the environment, a 0600 file (`.pgpass`) or stdin, never argv, including in deploy and reset scripts.",
+   "detection": [
+    {
+     "kind": "regex",
+     "recipe": "psql[^\\n]*://[^:/@\\s]+:[^@\\s]+@"
+    },
+    {
+     "kind": "regex",
+     "recipe": "PASSWORD '\\$\\{?[A-Z_]+"
+    }
+   ],
+   "evidence": [
+    "5dc7fa0 (2026-09-18)",
+    "deploy/lan/up.sh",
+    "code review (Amazon Q)"
    ],
    "sources": []
   },

@@ -19,6 +19,7 @@
 | PG-023 | high | `SECURITY DEFINER` functions without a pinned `search_path` |
 | PG-024 | medium | No `statement_timeout`, `lock_timeout` or `idle_in_transaction_session_timeout` |
 | PG-025 | high | A GRANT is not ownership, and the gap fails one step at a time |
+| PG-028 | high | A hash chain over `timestamptz::text` depends on the session TimeZone, and forks under concurrency |
 
 ## PG-011 — `information_schema.data_type` reports citext, domains and enums as `USER-DEFINED`
 
@@ -295,3 +296,22 @@
 **Evidence.** 0fb5bc0b8 (2026-09-05); footgun #29
 
 **Sources.** <https://www.postgresql.org/docs/16/sql-reassign-owned.html>
+
+## PG-028 — A hash chain over `timestamptz::text` depends on the session TimeZone, and forks under concurrency
+
+*Severity:* **high** · *Stacks:* postgresql, audit, hash-chain
+
+**Symptom.** Recomputing an audit row's hash in a session with a different `TimeZone` gave a different digest; two concurrent inserts could both link to the same previous row.
+
+**Root cause.** `timestamptz::text` renders in the session's `TimeZone`. The trigger read the previous row with no lock, and ordered by `now()` (transaction start), so commit order and link order could differ.
+
+**Resolution.** Take a per-tenant `pg_advisory_xact_lock`, set the timestamp with `clock_timestamp()` under the lock, hash a UTC `to_char` rendering, and include every column that carries meaning.
+
+**Prevention.** Hash canonical text only: explicit UTC formatting, jsonb text, explicit separators (`concat_ws`). Serialise the link step. Test that the hash recomputes in a different TimeZone.
+
+**How it is checked.**
+
+- `regex`: `digest\([^)]*::text`
+- `test`: insert under SET TimeZone='Australia/Sydney', recompute under UTC, compare
+
+**Evidence.** 5dc7fa0 (2026-09-18); db/migrations/0008_isolation_hardening.sql §4

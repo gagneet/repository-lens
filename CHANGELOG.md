@@ -7,6 +7,16 @@ All notable changes to repolens are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Eight lessons in `repolens/lessons/catalogue.json` (277 in all): PG-026 partitions are not
+  covered by the parent's RLS when queried by name; PG-027 a RESTRICTIVE `WITH CHECK` that
+  depends on a row written later; PG-028 a hash chain over `timestamptz::text` depends on the
+  session TimeZone and forks under concurrency; SC-009 an auth bypass gated on
+  `NODE_ENV === 'production'` fails open; SC-010 a materialised access table fed only by INSERT
+  triggers keeps revoked access; OP-008 Docker-published ports bypass ufw; OP-009 passwords in
+  argv are visible through `ps`; TS-013 an ESM entry-point check on `argv[1].endsWith(...)` is
+  false under tsx. The regex recipes among them run under `repolens report --only lessons`.
+
 ## [0.8.0] - 2026-12-18
 
 The stack-depth audit (merged as PR #16), the follow-ups from a field evaluation on a large

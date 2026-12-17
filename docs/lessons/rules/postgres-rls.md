@@ -14,6 +14,8 @@
 | PG-008 | high | A migration's backfill UPDATE under FORCE RLS matches 0 rows |
 | PG-009 | medium | Neither `count(*)` nor `n_live_tup` alone tells you whether a table is empty |
 | PG-010 | high | A tenant id derived by computation instead of looked up |
+| PG-026 | critical | RLS on a partitioned table does not protect a partition queried by name |
+| PG-027 | high | A RESTRICTIVE `WITH CHECK` that depends on a row written later makes every insert fail |
 
 ## PG-001 — With no tenant context set, a read of a FORCE-RLS table returns 0 rows and no error
 
@@ -206,3 +208,43 @@
 - `regex`: `uuid5\([^)]*\)\s*#?.*tenant|tenant_id\s*=\s*uuid\.?uuid5\(`
 
 **Evidence.** footgun #16
+
+## PG-026 — RLS on a partitioned table does not protect a partition queried by name
+
+*Severity:* **critical** · *Stacks:* postgresql, rls, partitioning
+
+**Symptom.** Tenant B read tenant A's document history with `SELECT * FROM doc.section_version_p0`, while the same query on the parent returned nothing.
+
+**Root cause.** Row security policies on a partitioned parent apply only to queries through the parent. A partition queried directly is checked against its OWN policies (none) and its own grants. `GRANT … ON ALL TABLES IN SCHEMA` had granted every partition to the app role.
+
+**Resolution.** Revoked all privileges on every partition from the application roles; the app only uses the parent, where privileges are checked. Added a coverage check that fails if the app role holds any privilege on a partition.
+
+**Prevention.** Never grant partitions to an application role. Prefer per-table GRANTs over `ON ALL TABLES IN SCHEMA`, and extend the RLS coverage gate to partitions (`pg_class.relispartition`).
+
+**How it is checked.**
+
+- `sql`: `SELECT c.oid::regclass FROM pg_class c WHERE c.relispartition AND c.relkind IN ('r','p') AND has_table_privilege('<app_role>', c.oid, 'SELECT')`
+- `test`: as the app role, SELECT from one partition by name and expect insufficient_privilege
+
+**Evidence.** 5dc7fa0 (2026-09-18); db/migrations/0008_isolation_hardening.sql §2
+
+**Sources.** <https://www.postgresql.org/docs/current/ddl-rowsecurity.html>
+
+## PG-027 — A RESTRICTIVE `WITH CHECK` that depends on a row written later makes every insert fail
+
+*Severity:* **high** · *Stacks:* postgresql, rls, triggers
+
+**Symptom.** `POST /cases` always returned an RLS violation: `new row violates row-level security policy "case_relationship"`. No test called the route, so CI stayed green.
+
+**Root cause.** The case's `WITH CHECK (can_access_case(id,'edit'))` reads a materialised access row that a trigger on `case_member` creates. The route inserted the case first and the member second, so at check time no access row existed yet.
+
+**Resolution.** Generated the id first, inserted the membership row (whose trigger creates the access row), then the case.
+
+**Prevention.** When a policy derives access from another table, write the access-granting row first, and cover every create route with a test that runs as the app role (never a superuser, which skips the check).
+
+**How it is checked.**
+
+- `test`: API integration test for each create endpoint, as the non-owner app role
+- `review`: for each RESTRICTIVE WITH CHECK, name the row that grants it and confirm writers create that row first
+
+**Evidence.** 5dc7fa0 (2026-09-18); apps/api/src/routes/cases.ts
