@@ -250,7 +250,7 @@ def mark_new(findings: list[Finding], baseline: dict[str, int] | None,
         if not finding.new and finding.counts_matter and finding.occurrence < len(before):
             was, now = before[finding.occurrence], finding.magnitudes
             # A different SHAPE of message cannot be compared number by number.
-            finding.new = len(was) != len(now) or any(n > w for n, w in zip(now, was))
+            finding.new = len(was) != len(now) or any(n > w for n, w in zip(now, was, strict=True))
 
 
 # ── formats ──────────────────────────────────────────────────────────────────────

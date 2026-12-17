@@ -55,7 +55,7 @@ def main(argv=None, *, config=None, prog=None) -> int:
     except ImportError:
         parser.error("install the API dependencies: pip install 'repolens[api]'")
     out.mkdir(parents=True, exist_ok=True)
-    for name, document in zip(("openapi.json", "repository-lens.postman_collection.json", "local.postman_environment.json"), documents):
+    for name, document in zip(("openapi.json", "repository-lens.postman_collection.json", "local.postman_environment.json"), documents, strict=True):
         (out / name).write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote OpenAPI and Postman contracts to {out}")
     return 0

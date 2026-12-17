@@ -3,7 +3,7 @@
   "info": {
     "title": "Repository Lens API",
     "description": "Static analysis of one operator-configured local repository. Requests cannot select filesystem paths, run commands, load plugins, clone repositories or connect to databases. Results describe evidence and limitations.",
-    "version": "0.3.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/health": {

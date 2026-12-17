@@ -76,7 +76,7 @@ class FrontendExtractionTests(unittest.TestCase):
         import json
         from repolens.lens.build import _extract_frontend, build
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             (root / "repolens.toml").write_text('[lens]\npython_roots = ["api"]\nfrontend_roots = ["web"]\n'
                                                 'javascript_parser = "tree-sitter"\n', encoding="utf-8")
             (root / "api").mkdir()

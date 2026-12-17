@@ -23,7 +23,7 @@ from repolens.scan.settings import from_config
 class Repo:
     def __init__(self, files: dict[str, str]):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name).resolve()  # /tmp is a symlink on macOS
         files = {"repolens.toml": '[scan]\npython_roots = ["."]\n', **files}
         for path, text in files.items():
             target = self.root / path

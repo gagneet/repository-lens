@@ -562,7 +562,7 @@ def _parameters(fn: FunctionNode) -> list[tuple[ast.arg, ast.AST | None]]:
     args = fn.args
     positional = [*args.posonlyargs, *args.args]
     defaults: list[ast.AST | None] = [None] * (len(positional) - len(args.defaults)) + list(args.defaults)
-    return [*zip(positional, defaults), *zip(args.kwonlyargs, args.kw_defaults)]
+    return [*zip(positional, defaults, strict=True), *zip(args.kwonlyargs, args.kw_defaults, strict=True)]
 
 
 @dataclass(frozen=True)
@@ -590,6 +590,24 @@ def dependency_names(value: ast.AST | None) -> tuple[str, ...]:
         return ()
     return tuple(name for elt in value.elts
                  if _is_marker(elt, ("Depends", "Security")) and (name := dependency_name(elt)))
+
+
+def list_bindings(tree: ast.AST) -> dict[str, ast.AST]:
+    """Names the module binds exactly once, to a list or tuple literal: `auth = [Depends(a)]`
+    then `dependencies=auth`. A name bound twice, or also bound any other way, is left out."""
+    if not may_mention(tree, "dependencies"):
+        return {}
+    stores: dict[str, int] = {}
+    literal: dict[str, ast.AST] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            stores[node.id] = stores.get(node.id, 0) + 1
+        elif isinstance(node, ast.arg):
+            stores[node.arg] = stores.get(node.arg, 0) + 1
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and isinstance(node.value, (ast.List, ast.Tuple))):
+            literal[node.targets[0].id] = node.value
+    return {name: value for name, value in literal.items() if stores.get(name) == 1}
 
 
 def module_level(tree: ast.Module) -> Iterator[ast.stmt]:
@@ -673,6 +691,7 @@ def routes(tree: ast.AST, mounts: dict[str, Mount] | None = None,
     skipped rather than guessed."""
     # The module's own alias wins over an imported name it shadows: it is bound later.
     known = {**(aliases or {}), **(annotated_aliases(tree) if isinstance(tree, ast.Module) else {})}
+    lists = list_bindings(tree)
     found: list[Route] = []
     by_name: dict[str, tuple[FunctionNode, str]] = {}
     for fn, qualname in functions(tree):
@@ -693,17 +712,18 @@ def routes(tree: ast.AST, mounts: dict[str, Mount] | None = None,
             if declared is None or not methods:
                 continue
             for method in methods:
-                found.append(_route(fn, qualname, method, declared, dec, mounts, known))
+                found.append(_route(fn, qualname, method, declared, dec, mounts, known, lists))
     for call, name in _endpoint_calls(tree):
         declared, methods = _route_path(call), _methods(call)
         if name in by_name and declared is not None and methods:
             fn, qualname = by_name[name]
-            found.extend(_route(fn, qualname, m, declared, call, mounts, known) for m in methods)
+            found.extend(_route(fn, qualname, m, declared, call, mounts, known, lists) for m in methods)
     return found
 
 
 def _route(fn: FunctionNode, qualname: str, method: str, declared: str, call: ast.Call,
-           mounts: dict[str, Mount] | None, aliases: dict[str, ast.Call]) -> Route:
+           mounts: dict[str, Mount] | None, aliases: dict[str, ast.Call],
+           lists: dict[str, ast.AST] | None = None) -> Route:
     """One Route for `fn`, registered by `call` (a decorator or add_api_route) on the
     router the call is made on."""
     receiver = call.func.value.id if isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name) else ""
@@ -711,8 +731,10 @@ def _route(fn: FunctionNode, qualname: str, method: str, declared: str, call: as
     route = Route(node=fn, qualname=qualname, method=method,
                   path=mount.prefix + declared, declared_path=declared)
     route.dependencies.extend(Dependency(None, name) for name in mount.dependencies)
-    route.dependencies.extend(Dependency(None, name)
-                              for name in dependency_names(keyword_value(call, "dependencies")))
+    declared_deps = keyword_value(call, "dependencies")
+    if isinstance(declared_deps, ast.Name):
+        declared_deps = (lists or {}).get(declared_deps.id)
+    route.dependencies.extend(Dependency(None, name) for name in dependency_names(declared_deps))
     for arg, default in _parameters(fn):
         if arg.arg in ("self", "cls"):
             continue

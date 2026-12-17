@@ -621,7 +621,8 @@ class _FastAPI:
                   path_expr: ast.AST, distinctive: bool) -> None:
         fn_path, _, fn = self.function_nodes[symbol]
         evidence = f"{path}:{call.lineno}"
-        assert isinstance(call.func, ast.Attribute)
+        if not isinstance(call.func, ast.Attribute):
+            raise TypeError("a route registration is a method call")
         receiver = self._router(path, scope, call.func.value)
         declared = self._text(path, path_expr, self._locals(path, scope))
         if declared is None or methods is None:

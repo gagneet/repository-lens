@@ -1,0 +1,6 @@
+# repolens's configuration for checking its own checkout (`repolens report`, `analyze`).
+# The Python checks and ruff/bandit cover the shipped package. tests/ is left out on purpose:
+# its subprocess calls build git fixtures, and its SQL-injection and secret-shaped strings are
+# test inputs, so S603/B404/S608 there are the suite doing its job, not findings.
+[scan]
+python_roots = ["repolens"]

@@ -620,7 +620,7 @@ def render_text(report: dict) -> str:
         for v in c["new_violations"]:
             lines.append(f"      NEW   {v}   <-- fails the build")
         for v in c["resolved_violations"]:
-            lines.append(f"      STALE {v}   <-- fixed; delete from the registry")
+            lines.append(f"      STALE {v}   <-- fixed; remove it from the registry")
     total_debt = sum(len(c["known_violations"]) for c in report["concepts"])
     by_language = ", ".join(
         f"{language}: {count}"

@@ -1,6 +1,6 @@
 # Roadmap and explicit gaps
 
-This roadmap describes the code that exists in the current `0.3.0` foundation and the
+This roadmap describes the code that exists in the current `0.8.0` release and the
 work that remains. It is intentionally conservative: a detector is listed as complete
 only when the repository has an implementation and a regression test for its stated
 boundary.
@@ -121,7 +121,7 @@ The focused stack currently provides:
 
 1. Add a separate provider layer for cloning immutable GitHub/GitLab checkouts, with
    short-lived credentials, webhook/OAuth threat modeling, retention rules and no
-   target-code execution. This is not present in `0.3.0`.
+   target-code execution. This is not present in `0.8.0`.
 2. Build a browser UI only after the API contract and job model stabilize. The UI must
    show evidence/resolution and incomplete diagnostics, rather than a binary “safe”
    score.

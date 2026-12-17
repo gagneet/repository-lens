@@ -90,16 +90,18 @@ The version has one home, `repolens/__init__.py`. `pyproject.toml` declares
 `repolens --version`, the provenance stamp in every report and the API's OpenAPI
 version cannot disagree.
 
-That matters here for a reason the tags record: `v0.2.0`, `v0.3.0` and `v0.4.0` all point
-at commits whose `__version__` is `0.3.0`, so a wheel built from any of them is named
+That matters here for a reason the tags record: `v0.2.0` through `v0.7.0` all point at
+commits whose `__version__` is `0.3.0`, so a wheel built from any of them is named
 `repolens-0.3.0`, and a report produced by the newest one is stamped with the oldest
-number. Three releases cannot be told apart by anything the tool itself prints. Nothing
-retroactively fixes those tags; step 1 below is what stops the next one repeating it.
+number. Those releases cannot be told apart by anything the tool itself prints. Nothing
+retroactively fixes those tags (a moved public tag is worse than a recorded one); `v0.8.0`
+is the first tag whose commit carries its own number, and step 1 below keeps it that way.
+`tests/test_provenance.py` fails when `CHANGELOG.md` has no section for `__version__`.
 
 Releasing:
 
 1. Bump `__version__` in `repolens/__init__.py`. The next release is the first that can
-   be identified from its own output, so it should be numbered past `v0.4.0`.
+   be identified from its own output, and must be numbered past the newest tag.
 2. Move the `[Unreleased]` section of [CHANGELOG.md](../CHANGELOG.md) under the new
    number, with upgrade notes, and move any documentation section the release removed
    into `docs/history/` verbatim.
@@ -146,14 +148,15 @@ venv's `python3` to the system interpreter, so an operating-system upgrade that 
 
 ```bash
 python3.14 -m venv --clear .venv
-.venv/bin/pip install -e '.[yaml,stack,api,test]' ruff
+.venv/bin/pip install -e '.[yaml,stack,api,test]' -r requirements-ci.txt
 .venv/bin/python -m unittest discover -s tests -q
 ```
 
 A pipx or `uv tool` install is the same: `pipx reinstall-all` or `uv tool install --reinstall` with the same arguments.
-Repository Lens runs on 3.11 to 3.14. On 3.14 the suite prints one
-`StarletteDeprecationWarning` from FastAPI's test client (Starlette wants `httpx2`). It comes
-from the dependencies, does not affect a run, and is left until FastAPI moves.
+Repository Lens runs on 3.11 to 3.14; the suite passes on 3.11.15 and 3.14.11. The `test`
+extra installs both `httpx2` (which Starlette 1.10 and later use for FastAPI's test client)
+and `httpx` (which earlier Starlette releases need), so no `StarletteDeprecationWarning` is
+printed on either.
 
 ## Bootstrap a target repository
 
@@ -173,10 +176,10 @@ data, not target application code, and artifact paths must remain inside the che
 Run the deterministic test suite and focused analysis in CI:
 
 ```yaml
-- uses: actions/checkout@v4
-- uses: actions/setup-python@v5
+- uses: actions/checkout@v7
+- uses: actions/setup-python@v7
   with:
-    python-version: '3.11'
+    python-version: '3.14'
 - run: python -m pip install -e '.[stack,api,test]'
 - run: python -m unittest discover -s tests -q
 - run: repolens analyze --check --out .repolens/analysis
@@ -245,7 +248,7 @@ directory:
   "schema": 1,
   "name": "repolens",
   "upstream": "https://github.com/<owner>/repository-lens",
-  "version": "0.3.0",
+  "version": "0.8.0",
   "commit": "<40-hex upstream commit SHA>",
   "tree": "<40-hex git tree hash of that commit's root: git rev-parse <commit>^{tree}>",
   "path": "tools/repolens",

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from collections import defaultdict
 from pathlib import Path
 
@@ -375,6 +376,17 @@ class RunnerTests(unittest.TestCase):
                 del os.environ["REPOLENS_TOOLS_BIN"]
                 repo.close()
         self.assertEqual((finding.rule, finding.file), ("bandit/could-not-scan", "a.py"))
+
+    def test_bandit_skips_the_scan_defaults_when_none_are_configured(self):
+        repo = Repo({"a.py": "x = 1\n"})
+        self.addCleanup(repo.close)
+        ctx = runner.Context(load_config(str(repo.root)), merge(runner.DEFAULTS, {}))
+        done = subprocess.CompletedProcess([], 0, stdout='{"errors": [], "results": []}')
+        with mock.patch.object(runner.subprocess, "run", return_value=done) as run, \
+                mock.patch.object(ctx, "executable", return_value="bandit"):
+            runner._bandit(ctx)
+        argv = run.call_args.args[0]
+        self.assertIn("*/.venv/*", argv[argv.index("-x") + 1].split(","))
 
 
 class GateSurfaceTests(unittest.TestCase):
@@ -1293,8 +1305,7 @@ ALIAS_DEPS = """
     CurrentUser = Annotated[dict, Depends(get_current_user)]
     SessionDep = Annotated[object, Depends(get_db)]
     TokenDep = Annotated[str, Depends(oauth2_scheme)]
-    type UserAlias = Annotated[dict, Depends(get_current_user)]
-"""
+""" + ("    type UserAlias = Annotated[dict, Depends(get_current_user)]\n" if sys.version_info >= (3, 12) else "")
 
 ALIAS_ROUTES = """
     from typing import Annotated
@@ -1350,7 +1361,9 @@ class DependencyAliasTests(unittest.TestCase):
                                            "app/deps.py": ALIAS_DEPS, "app/routes.py": ALIAS_ROUTES}))
 
     def test_an_imported_annotated_alias_authenticates_the_route(self):
-        for route in ("POST /alias", "POST /module-alias", "POST /type-alias"):
+        # `type X = ...` is Python 3.12 syntax; a 3.11 interpreter cannot parse the module.
+        type_alias = ("POST /type-alias",) if sys.version_info >= (3, 12) else ()
+        for route in ("POST /alias", "POST /module-alias", *type_alias):
             self.assertNotIn("security/unauthenticated-mutation-route", self.rules[route], route)
 
     def test_an_alias_that_does_not_authenticate_is_still_no_authentication(self):
@@ -1362,6 +1375,31 @@ class DependencyAliasTests(unittest.TestCase):
 
     def test_a_scheme_that_does_not_raise_authenticates_nothing(self):
         self.assertIn("security/unauthenticated-mutation-route", self.rules["POST /optional-scheme"])
+
+    def test_a_dependency_list_bound_to_a_name_authenticates(self):
+        routes = """
+            from fastapi import Depends, FastAPI
+            from app.deps import get_current_user
+
+            def create_app():
+                app = FastAPI()
+                auth = [Depends(get_current_user)]
+                maybe = [Depends(get_current_user)]
+                maybe = []
+
+                @app.post("/named", dependencies=auth)
+                def named(data: dict):
+                    return data
+
+                @app.post("/rebound", dependencies=maybe)
+                def rebound(data: dict):
+                    return data
+                return app
+        """
+        rules = _rules_by_route(_scan({"app/__init__.py": "", "app/deps.py": ALIAS_DEPS,
+                                       "app/main.py": routes}))
+        self.assertNotIn("security/unauthenticated-mutation-route", rules["POST /named"])
+        self.assertIn("security/unauthenticated-mutation-route", rules["POST /rebound"])
 
     def test_an_alias_reexported_by_a_package_resolves(self):
         rules = _rules_by_route(_scan({
@@ -1538,7 +1576,8 @@ class FactoryAppTests(unittest.TestCase):
                                                          "s.mount('https://', None)\n"))
 
 
-DEEP_SUM = " + ".join(["x"] * 3000)
+# Deeper than any recursive walk (limit 1000), shallow enough for Python 3.11's parser (2989).
+DEEP_SUM = " + ".join(["x"] * 2900)
 
 
 class RecursionIsolationTests(unittest.TestCase):

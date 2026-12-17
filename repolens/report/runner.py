@@ -30,7 +30,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 import sys
 import tempfile
 import time
@@ -46,6 +46,7 @@ from ..core.findings import (PRIORITIES, BaselineError, Finding, ToolRun, load_b
                              to_sarif, write_baseline)
 from ..core.git import is_modified, run_git
 from ..provenance import describe_build, tool_build
+from ..scan.settings import DEFAULTS as SCAN_DEFAULTS
 
 DEFAULTS: dict[str, Any] = {
     "title": "repolens report",
@@ -239,7 +240,7 @@ def _owners(ctx: Context) -> list[Finding]:
         lines = {h["key"]: h["line"] for h in c["detail"]}
         concept, owner = c["concept"], c["owner"]
 
-        def at(key: str) -> tuple[str, int]:
+        def at(key: str, lines: dict[str, int] = lines) -> tuple[str, int]:
             return key.rsplit(":", 1)[0], lines.get(key, 0)
 
         if not c["owner_exists"]:
@@ -437,7 +438,7 @@ def _ruff(ctx: Context) -> list[Finding]:
     exe = ctx.executable("ruff")
     select = ",".join(ctx.section["ruff_select"])
     ignore = ["--ignore", ",".join(ctx.section["ruff_ignore"])] if ctx.section["ruff_ignore"] else []
-    proc = subprocess.run([exe, "check", "--output-format", "json", "--exit-zero", "--no-cache",
+    proc = subprocess.run([exe, "check", "--output-format", "json", "--exit-zero", "--no-cache",  # noqa: S603  # nosec B603 - fixed argv, no shell
                            "--select", select, *ignore, *ctx.python_roots()],
                           cwd=ctx.root, capture_output=True, text=True, timeout=600)
     if proc.returncode != 0:
@@ -465,8 +466,9 @@ def _ruff(ctx: Context) -> list[Finding]:
 
 def _bandit(ctx: Context) -> list[Finding]:
     exe = ctx.executable("bandit")
-    skip = merge({"skip_parts": []}, ctx.cfg.section("scan"))["skip_parts"]
-    proc = subprocess.run([exe, "-r", *ctx.python_roots(), "-f", "json", "-q",
+    # The [scan] defaults, not []: an unconfigured repository must not have bandit read .venv.
+    skip = merge({"skip_parts": SCAN_DEFAULTS["skip_parts"]}, ctx.cfg.section("scan"))["skip_parts"]
+    proc = subprocess.run([exe, "-r", *ctx.python_roots(), "-f", "json", "-q",  # noqa: S603  # nosec B603 - fixed argv, no shell
                            "-x", ",".join(f"*/{p}/*" for p in skip)],
                           cwd=ctx.root, capture_output=True, text=True, timeout=900)
     data = _json_output(proc, "bandit")
@@ -491,7 +493,7 @@ def _semgrep(ctx: Context) -> list[Finding]:
     if not config:
         raise Skip("set [report] semgrep_config to a LOCAL rules path (registry configs need the network)")
     exe = ctx.executable("semgrep")
-    proc = subprocess.run([exe, "scan", "--config", config, "--json", "--metrics=off", "--quiet",
+    proc = subprocess.run([exe, "scan", "--config", config, "--json", "--metrics=off", "--quiet",  # noqa: S603  # nosec B603 - fixed argv, no shell
                            *ctx.python_roots()], cwd=ctx.root, capture_output=True, text=True, timeout=1800)
     data = _json_output(proc, "semgrep")
     level = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
@@ -515,7 +517,7 @@ def _semgrep(ctx: Context) -> list[Finding]:
 
 def _osv(ctx: Context) -> list[Finding]:
     exe = ctx.executable("osv-scanner")
-    proc = subprocess.run([exe, "--format", "json", "-r", "."], cwd=ctx.root,
+    proc = subprocess.run([exe, "--format", "json", "-r", "."], cwd=ctx.root,  # noqa: S603  # nosec B603 - fixed argv, no shell
                           capture_output=True, text=True, timeout=900)
     if proc.returncode == 128:  # osv-scanner's "no packages found"
         raise Skip("osv-scanner found no lockfile or manifest to scan")
@@ -543,7 +545,7 @@ def _pip_audit(ctx: Context) -> list[Finding]:
         raise Skip("set [report] requirements to the requirements files to audit")
     out = []
     for req in requirements:
-        proc = subprocess.run([exe, "-r", req, "-f", "json", "--progress-spinner", "off"],
+        proc = subprocess.run([exe, "-r", req, "-f", "json", "--progress-spinner", "off"],  # noqa: S603  # nosec B603 - fixed argv, no shell
                               cwd=ctx.root, capture_output=True, text=True, timeout=900)
         data = _json_output(proc, "pip-audit")
         for dep in data.get("dependencies", []):
@@ -578,7 +580,7 @@ def _command_run(ctx: Context, spec: dict[str, Any], name: str) -> ToolRun:
     argv = [ctx.python() if part == "{python}" else part for part in spec["run"]]
     start = time.time()
     try:
-        proc = subprocess.run(argv, cwd=ctx.root, capture_output=True, text=True,
+        proc = subprocess.run(argv, cwd=ctx.root, capture_output=True, text=True,  # noqa: S603  # nosec B603 - argv from the repository's own repolens.toml, no shell
                               timeout=ctx.section["command_timeout_seconds"])
     except FileNotFoundError:
         return ToolRun(name, skipped=f"{argv[0]} not found")
@@ -622,7 +624,7 @@ def _sarif_command_run(ctx: Context, spec: dict[str, Any], name: str) -> list[To
         argv = [ctx.python() if part == "{python}" else part for part in argv]
         start = time.time()
         try:
-            proc = subprocess.run(argv, cwd=ctx.root, capture_output=True, text=True,
+            proc = subprocess.run(argv, cwd=ctx.root, capture_output=True, text=True,  # noqa: S603  # nosec B603 - argv from the repository's own repolens.toml, no shell
                                   timeout=ctx.section["command_timeout_seconds"])
         except FileNotFoundError:
             return [ToolRun(name, skipped=f"{argv[0]} not found")]

@@ -224,7 +224,7 @@ def _bind(target: ast.AST, value: str | tuple[str, ...]) -> Env | None:
         return {target.id: value}
     if (isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, tuple)
             and len(value) == len(target.elts) and all(isinstance(t, ast.Name) for t in target.elts)):
-        return {t.id: v for t, v in zip(target.elts, value)}  # type: ignore[union-attr]
+        return {t.id: v for t, v in zip(target.elts, value, strict=True)}  # type: ignore[union-attr]
     return None
 
 
@@ -402,7 +402,7 @@ class _Walker:
         passed anything else stays a `{parameter}` template."""
         params = [a.arg for a in [*fn.args.posonlyargs, *fn.args.args]]
         bound = dict(self.globals)
-        for name, arg in zip(params, call.args):
+        for name, arg in zip(params, call.args, strict=False):  # *args and defaults differ in length
             if isinstance(value := _literal(arg, env), str):
                 bound[name] = value
         for kw in call.keywords:
@@ -571,7 +571,7 @@ def _rls(migrations: list[_Migration]) -> tuple[list[Finding], bool]:
             i, m, line, table = site
             # A computed FORCE from this migration on may name this table; it cannot be told.
             out.append(_unforced(m, line, table, "low" if i <= last_computed_force else "medium"))
-    for i, m, line, table, action in events:
+    for _, m, line, table, action in events:
         if action == "enable" and _templated(table) and not any(
                 a == "force" and _templated(t) for _, t, a in m.rls):
             out.append(_unforced(m, line, table, "low"))

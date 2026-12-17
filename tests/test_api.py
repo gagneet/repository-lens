@@ -9,7 +9,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-HAS_API = all(importlib.util.find_spec(module) for module in ("fastapi", "httpx", "tree_sitter", "sqlglot"))
+HAS_API = (all(importlib.util.find_spec(module) for module in ("fastapi", "tree_sitter", "sqlglot"))
+           and any(importlib.util.find_spec(module) for module in ("httpx2", "httpx")))
 
 
 @unittest.skipUnless(HAS_API, "install repolens[stack,api,test]")

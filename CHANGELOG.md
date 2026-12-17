@@ -7,8 +7,12 @@ All notable changes to repolens are recorded here. The format follows
 
 ## [Unreleased]
 
-The stack-depth audit (merged as PR #16) and the follow-ups from a field evaluation on a large
-repository. `pyproject.toml` still says 0.3.0.
+## [0.8.0] - 2026-12-18
+
+The stack-depth audit (merged as PR #16), the follow-ups from a field evaluation on a large
+repository, and a release audit. This is the first release whose code carries its own
+number: the tags `v0.4.0` to `v0.7.0` were cut from commits whose `__version__` was still
+`0.3.0`, so everything they shipped is recorded in this section.
 
 ### Added
 
@@ -463,6 +467,35 @@ repository. `pyproject.toml` still says 0.3.0.
 
 ### Fixed
 
+- `repolens docs generate` failed to import on Python 3.11 (the oldest supported version):
+  two f-strings in `repolens/docs/generate.py` reused their outer quote character, which is
+  valid only from Python 3.12.
+- `repolens report` ran bandit over `.venv`, `node_modules`, `site-packages`, `build` and
+  `dist` when `repolens.toml` did not set `[scan] skip_parts`: the adapter fell back to an
+  empty list instead of the `[scan]` defaults. On this repository that was 1224 findings
+  instead of the repository's own 50.
+- `security/unauthenticated-mutation-route` missed route dependencies passed by name
+  (`auth = [Depends(check)]` then `@app.post(..., dependencies=auth)`). A name the module
+  binds exactly once, to a list or tuple literal, now resolves; a name bound more than once
+  still reads as no dependency. repolens's own API was the false positive.
+- Deployment detection fails closed on a `package.json` that is not a JSON object or not
+  JSON at all. Both used to read as "parsed, no scripts", so a route file could be demoted to
+  undeployed. A 100,000-deep array only failed by accident on Python 3.12 (`RecursionError`);
+  Python 3.14 parses it.
+- `repolens.impact.__version__` was a second literal (`0.3.0`); it now re-exports
+  `repolens.__version__`.
+- Two tests compared a resolved temporary root with an unresolved one and failed on macOS,
+  where `/tmp` is a symlink.
+- The suite passes on Python 3.11 again: two fixtures used a 3000-term expression (3.11's
+  parser stops at 2989) and one used 3.12's `type X = ...` statement.
+- repolens's own code is clean under `ruff --select S,B,ASYNC` and bandit. `zip()` states
+  `strict=`, asserts that `python -O` strips became explicit `TypeError`s, and each
+  by-design subprocess call, deliberate `except: continue` and false positive carries a
+  `noqa`/`nosec` with its reason. The API's token dependency is named `verify_token`, so
+  repolens's own route check recognises it.
+- SHA-1/MD5 used for stable node ids and Mermaid ids pass `usedforsecurity=False`, so FIPS
+  builds of Python accept them and bandit no longer reports them. The digests are unchanged.
+
 - On Python 3.13 and later, identical Python function bodies in different files were no
   longer reported (`STRUCTURALLY_SIMILAR` edges, `SIMILAR_FUNCTION_BODY`). Python 3.13
   changed `ast.dump` to leave out empty fields by default, so a short body's dump fell under
@@ -564,6 +597,25 @@ repository. `pyproject.toml` still says 0.3.0.
 
 ### Upgrade notes
 
+- The scanner pins move to `ruff==0.17.8` and `PyYAML==6.0.5` (`requirements-ci.txt`,
+  `bootstrap.SCANNER_PINS`). ruff 0.17 adds rules, so a repository with a committed report
+  baseline should run `repolens report --update-baseline` once after upgrading the pins,
+  or its new ruff findings read as new. A workflow written by `repolens init --ci github`
+  keeps its old pins until it is regenerated.
+- Python 3.14 is the development target: `.python-version` says 3.14, and the CI workflow
+  `repolens init --ci github` writes, and the CI example in `docs/installation.md`, use
+  Python 3.14 and `actions/*@v7`. 3.11 to 3.14 stay supported (`requires-python >=3.11`).
+  A workflow `init` wrote before keeps its Python version until it is regenerated.
+- The `test` extra adds `httpx2`, which Starlette 1.10+ uses for FastAPI's test client; `httpx`
+  stays for older Starlette. Reinstall the extra to lose the `StarletteDeprecationWarning`.
+- `repolens.toml` at the root of this repository scopes its own report to `repolens/`.
+- README: "Using it on another repository" covers one shared checkout run against other
+  repositories (setup, how the root and `--out` resolve, exit codes, `.gitignore`, CI pins).
+- A repository without `[scan] skip_parts` sees far fewer bandit findings: dependency
+  directories are no longer scanned. Refresh the baseline to drop the stale ones.
+- The `stack` extra accepts `tree-sitter` up to 0.27 (was <0.26); the suite passes on
+  0.27.0. `sqlglot` stays below 29: 29.0 and 30.x change how RLS DDL is read (see
+  `tasks/dependency-upgrades.md`).
 - After an operating-system upgrade changes the system Python (for example Ubuntu 26.04,
   3.12 to 3.14), rebuild any virtual environment made with `python3 -m venv`. The venv's
   `python3` links to the system interpreter, and the new interpreter does not read the old
@@ -690,6 +742,7 @@ function lens, owners/capability index, the change-impact tracer, the built-in
 security/performance/migration checks, docstring coverage and code-reference builds,
 generated-artefact hooks, validation gates, the unified findings report and `repolens init`.
 
-[Unreleased]: https://github.com/gagneet/repository-lens/compare/bc0a10a...HEAD
+[Unreleased]: https://github.com/gagneet/repository-lens/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/gagneet/repository-lens/compare/bc0a10a...v0.8.0
 [0.3.0]: https://github.com/gagneet/repository-lens/compare/f73033c...bc0a10a
 [0.2.0]: https://github.com/gagneet/repository-lens/commit/f73033c

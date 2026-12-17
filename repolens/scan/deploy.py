@@ -2215,10 +2215,11 @@ def _procfile(reader: _Reader, text: str) -> None:
 
 
 def _package_json(reader: _Reader, text: str) -> None:
-    try:
-        scripts = json.loads(text).get("scripts") or {}
-    except (ValueError, AttributeError):
-        return
+    # Invalid or non-object JSON propagates: _read_manifest makes an unparsable manifest blocking.
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ValueError("package.json is not a JSON object")
+    scripts = data.get("scripts") or {}
     if not isinstance(scripts, dict):
         return
     first: dict[str, int] = {}

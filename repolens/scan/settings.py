@@ -62,7 +62,7 @@ DEFAULTS: dict[str, Any] = {
         "body_auth_call_pattern": (r"^_?(verify|validate|check)_\w*(signature|hmac|secret)\w*$"
                                    r"|^_?verify_webhook$|^construct_event$"),
         # Header parameters with these names are treated as a shared-secret check.
-        "secret_header_pattern": "(secret|token|signature|api_key|apikey|auth)",
+        "secret_header_pattern": "(secret|token|signature|api_key|apikey|auth)",  # nosec B105 - a header-name regex, not a credential
         # A path parameter naming one object: `{id}`, `{unit_id}`, `{doc_uuid}`.
         "object_id_pattern": "(^id$|_id$|_uuid$|^uuid$)",
         # Route path regex -> why it is public by design.

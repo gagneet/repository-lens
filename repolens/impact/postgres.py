@@ -218,11 +218,11 @@ def split_statements(text: str) -> list[tuple[int, str]]:
         if kind == "routine":
             # Only the text since the last `;` is new; each chunk is counted once.
             for word in _ATOMIC_WORDS.finditer(_mask("".join(buf[scanned:]))):
-                token = word.group(1).upper()
-                if token.startswith("BEGIN"):
+                keyword = word.group(1).upper()
+                if keyword.startswith("BEGIN"):
                     atomic_open, atomic_level = True, atomic_level + 1
                 elif atomic_open:
-                    atomic_level += 1 if token == "CASE" else -1
+                    atomic_level += 1 if keyword == "CASE" else -1
             scanned = len(buf)
             return atomic_open and atomic_level > 0
         return kind == "rule" and depth > 0
@@ -774,7 +774,7 @@ def _expression_tables(expression, *, in_body: bool = False) -> tuple[list[tuple
     for scope in scopes:
         try:
             selected = list(scope.selected_sources.values())
-        except Exception:  # noqa: BLE001 - same class of optimizer failure, per scope
+        except Exception:  # noqa: BLE001, S112  # nosec B112 - same class of optimizer failure, per scope
             continue
         for _, resolved in selected:
             if isinstance(resolved, exp.Table) and not (not resolved.db and resolved.name.lower() in dml_ctes):

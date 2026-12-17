@@ -438,12 +438,12 @@ def _add_next_routes(state: ScanState, rel: str, path: Path, facts, file_node: s
             return
         variants, catch_all, spelled = _next_route_variants(parts[base + 1:-1])
         if path.stem == "page":
-            for route, declared in zip(variants, spelled):
+            for route, declared in zip(variants, spelled, strict=True):
                 add_page(route, "next_app_router_path", declared)
             return
         for public, local in sorted(facts.exports.items()):
             if public in _HTTP_HANDLER_NAMES:
-                for route, declared in zip(variants, spelled):
+                for route, declared in zip(variants, spelled, strict=True):
                     add_endpoint(public, route, handler_target(local), "nextjs_app_router", catch_all, declared)
         return
     base = _next_router_base(state, parts, "pages", lenient=False)
@@ -457,11 +457,11 @@ def _add_next_routes(state: ScanState, rel: str, path: Path, facts, file_node: s
     variants, catch_all, spelled = _next_route_variants(segments)
     if segments and segments[0] == "api":
         # A Pages Router API route is one default-export handler for every method.
-        for route, declared in zip(variants, spelled):
+        for route, declared in zip(variants, spelled, strict=True):
             add_endpoint("ANY", route, handler_target(facts.exports["default"]), "nextjs_pages_router", catch_all,
                          declared)
     else:
-        for route, declared in zip(variants, spelled):
+        for route, declared in zip(variants, spelled, strict=True):
             add_page(route, "next_pages_router_path", declared)
 
 

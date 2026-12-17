@@ -32,7 +32,7 @@ import ast
 import hashlib
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 import sys
 from collections import defaultdict
 from dataclasses import fields
@@ -188,7 +188,7 @@ def _load_canonical_owners(s: LensSettings) -> tuple[dict[str, str], dict[str, s
             "Without it this would emit a digest with no ownership data —\n"
             "valid-looking, self-consistent, and wrong. Install it:\n"
             "    python3 -m pip install PyYAML"
-        )
+        ) from None
     data = yaml.safe_load(path.read_text()) or {}
     for concept in data.get("concepts") or []:
         name = concept.get("concept")
@@ -359,7 +359,7 @@ def _orm_table(cls: ast.ClassDef) -> str | None:
         elif name == "__table_args__":
             args = value.elts[-1] if isinstance(value, ast.Tuple) and value.elts else value
             if isinstance(args, ast.Dict):
-                for key, val in zip(args.keys, args.values):
+                for key, val in zip(args.keys, args.values, strict=True):
                     if (isinstance(key, ast.Constant) and key.value == "schema"
                             and isinstance(val, ast.Constant) and isinstance(val.value, str)):
                         schema = val.value
