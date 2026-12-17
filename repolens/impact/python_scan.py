@@ -417,7 +417,8 @@ class PythonVisitor(ast.NodeVisitor):
 
     def _alembic(self, node: ast.Call) -> None:
         func = node.func
-        assert isinstance(func, ast.Attribute)
+        if not isinstance(func, ast.Attribute):
+            raise TypeError("an Alembic op is a method call")
         for position, keyword, schema_keyword in _ALEMBIC_TABLES[func.attr]:
             value = node.args[position] if len(node.args) > position else keyword_value(node, keyword)
             table = self._fold(value) if value is not None else None
@@ -528,7 +529,8 @@ class PythonVisitor(ast.NodeVisitor):
             scope.mongo.pop(key, None)
 
     def _mongo_call(self, node: ast.Call, operation: str) -> None:
-        assert isinstance(node.func, ast.Attribute)
+        if not isinstance(node.func, ast.Attribute):
+            raise TypeError("a Mongo operation is a method call")
         collection = self._mongo_value(node.func.value)
         if not collection or collection[0] != "collection":
             return

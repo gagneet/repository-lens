@@ -192,7 +192,7 @@ def create_app(root: Path, token: str) -> FastAPI:
     latest: Analysis | None = None
     scanning = threading.Lock()
 
-    def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
+    def verify_token(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
         if credentials is None or not secrets.compare_digest(credentials.credentials.encode("utf-8"), token.encode("utf-8")):
             raise HTTPException(401, "A valid bearer token is required.", headers={"WWW-Authenticate": "Bearer"})
 
@@ -201,7 +201,7 @@ def create_app(root: Path, token: str) -> FastAPI:
             raise HTTPException(409, "Run POST /v1/analysis before querying results.")
         return latest
 
-    auth = [Depends(authorize)]
+    auth = [Depends(verify_token)]
     errors = {401: {"description": "Missing or invalid bearer token."},
               409: {"description": "No completed scan, or another scan is in progress."},
               503: {"description": "Analysis dependencies unavailable or scan failed."}}

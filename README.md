@@ -63,6 +63,97 @@ checkout with nothing installed at all. Building a release, including the one li
 version bump touches, is in
 [docs/installation.md](docs/installation.md#building-a-release).
 
+## Using it on another repository
+
+repolens analyses whichever repository it is pointed at. That repository does not need
+repolens in its own dependencies: keep one copy of this checkout (or one installed tool)
+and run it against any number of repositories. The examples use a sibling layout:
+
+```text
+~/source/
+├── repository-lens/   # this checkout, with its own .venv
+└── parapro/           # the repository being analysed; holds its own repolens.toml
+```
+
+### 1. Set up the tool once
+
+```bash
+git clone https://github.com/gagneet/repository-lens.git ~/source/repository-lens
+cd ~/source/repository-lens
+git checkout v0.8.0                     # or stay on master to follow fixes
+python3.14 -m venv .venv                # any Python 3.11 to 3.14
+.venv/bin/pip install -e '.[stack,yaml]' -r requirements-ci.txt
+.venv/bin/repolens --version            # 0.8.0
+```
+
+`stack` (tree-sitter, SQLGlot) is required for `analyze` and for a tree-sitter Function Lens;
+`yaml` reads `canonical_owners.yaml`; `requirements-ci.txt` installs the pinned ruff, bandit
+and pdoc that `report` and `docs build` call. Add `api` only to run `repolens serve`. The
+install is editable, so `git pull` updates the tool in place; reinstall only when
+`pyproject.toml` or `requirements-ci.txt` changes, and recreate the venv after a Python
+upgrade ([docs/installation.md](docs/installation.md#after-a-python-upgrade)).
+
+### 2. Run it from the other repository
+
+Work from the target repository's root and call the tool by path:
+
+```bash
+cd ~/source/parapro
+RL=~/source/repository-lens/.venv/bin/repolens
+
+$RL init --dry-run                      # first time: shows the repolens.toml it would write
+$RL init                                # writes repolens.toml, docs/repolens/ rules, .gitignore lines; never overwrites
+$RL analyze --out .repolens/analysis    # evidence graph, report.md/html, SARIF
+$RL report                              # every tool in one prioritised report: .repolens/report/
+$RL lens                                # function index (.repolens/function_lens.json + digest)
+$RL featuretrace audit --check          # if the repository uses FeatureTrace markers
+$RL docs coverage --check               # docstring/JSDoc ratchet
+```
+
+How it finds the repository: the nearest directory, upwards from the current one, that
+holds `repolens.toml`, else the git root. `--root DIR` (before the command) overrides that,
+for example `$RL --root ~/source/parapro analyze`. A relative `--out` is resolved against
+the shell's current directory, not `--root`: from elsewhere, omit `--out` (it defaults to
+`<root>/.repolens/analysis`) or give an absolute path.
+
+Every setting comes from the target's `repolens.toml`, never from this checkout; put only
+what differs from the defaults there (see [Configuration](#configuration)). repolens
+reads the target and writes only under its `.repolens/` (or `--out`); it never imports,
+installs or runs the target's code.
+
+Exit codes for scripts and hooks: `analyze` exits 2 when the analysis is incomplete and,
+with `--check`, 1 for P0/P1 findings; `report --check` exits 1 on a finding that is new
+against `.repolens/report_baseline.json`, of medium or high confidence, at `[report] fail_on`
+(default P1) or worse; the
+`--check` modes of `lens`, `featuretrace` and `docs coverage` exit 1 when their committed
+artefact is stale or the ratchet goes backwards.
+
+`init` adds `.repolens/report/`, `.repolens/docs/` and `.repolens/function_lens.json` to the
+target's `.gitignore`; baselines and digests stay committed. `analyze` output is not ignored.
+To keep its `report.md`/`report.html` but not the graph (megabytes on a large repository):
+
+```gitignore
+.repolens/analysis/analysis.json
+.repolens/featuretrace-proposal/
+```
+
+### 3. In CI
+
+Install a pinned release from git; a tag names a version that `repolens --version` and
+every report stamp agree with:
+
+```bash
+pip install "repolens[stack] @ git+https://github.com/gagneet/repository-lens@v0.8.0"
+pip install -r https://raw.githubusercontent.com/gagneet/repository-lens/v0.8.0/requirements-ci.txt  # for `report`
+repolens analyze --check --out .repolens/analysis
+```
+
+`repolens init --ci github` writes a ready workflow to `.github/workflows/repolens.yml`.
+Other options (an isolated `pipx`/`uv tool` install, or a vendored copy at
+`tools/repolens` with a `VENDORED.json` record) are in
+[docs/installation.md](docs/installation.md). When you move the pin to a release whose
+scanner pins changed, run `repolens report --update-baseline` once.
+
 ## Quick start
 
 Run against the current checkout:

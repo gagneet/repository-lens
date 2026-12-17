@@ -17,7 +17,7 @@ python -m build                                        # wheel + sdist (needs `b
 ```
 
 Without the `stack`/`api`/`test` extras about a third of the suite skips (`skipUnless` on
-`tree_sitter`, `sqlglot`, `fastapi`, `httpx`). A green run in a bare environment does not
+`tree_sitter`, `sqlglot`, `fastapi`, and `httpx2` or `httpx`). A green run in a bare environment does not
 cover the JS/TS, SQL or API paths, so install the extras before trusting a change there.
 A new test that needs an extra must carry the same guard.
 
@@ -26,7 +26,9 @@ After changing API models, routes or defaults (including `analysis.VIEW_DEPTH`),
 `repolens api export --out docs/api`. Otherwise
 `tests.test_api.ApiTests.test_generated_contracts_match_the_committed_documents` fails.
 
-There is no lint config in `pyproject.toml`. `requirements-ci.txt` pins ruff/bandit for
+There is no lint config in `pyproject.toml`; the root `repolens.toml` scopes `repolens report` on
+this checkout to `repolens/`, where ruff (S,B,ASYNC) and bandit report nothing. A new `noqa`/`nosec`
+states its reason on the same line. `requirements-ci.txt` pins ruff/bandit for
 `repolens report` baselines in *target* repositories, and matches `bootstrap.SCANNER_PINS`.
 Its comments cover both this checkout and a vendored copy (a consumer typically keeps one at
 `tools/repolens`). The package version lives only in `repolens/__init__.py`;

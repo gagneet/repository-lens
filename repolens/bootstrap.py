@@ -32,7 +32,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from importlib import resources

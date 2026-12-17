@@ -1305,8 +1305,7 @@ ALIAS_DEPS = """
     CurrentUser = Annotated[dict, Depends(get_current_user)]
     SessionDep = Annotated[object, Depends(get_db)]
     TokenDep = Annotated[str, Depends(oauth2_scheme)]
-    type UserAlias = Annotated[dict, Depends(get_current_user)]
-"""
+""" + ("    type UserAlias = Annotated[dict, Depends(get_current_user)]\n" if sys.version_info >= (3, 12) else "")
 
 ALIAS_ROUTES = """
     from typing import Annotated
@@ -1362,7 +1361,9 @@ class DependencyAliasTests(unittest.TestCase):
                                            "app/deps.py": ALIAS_DEPS, "app/routes.py": ALIAS_ROUTES}))
 
     def test_an_imported_annotated_alias_authenticates_the_route(self):
-        for route in ("POST /alias", "POST /module-alias", "POST /type-alias"):
+        # `type X = ...` is Python 3.12 syntax; a 3.11 interpreter cannot parse the module.
+        type_alias = ("POST /type-alias",) if sys.version_info >= (3, 12) else ()
+        for route in ("POST /alias", "POST /module-alias", *type_alias):
             self.assertNotIn("security/unauthenticated-mutation-route", self.rules[route], route)
 
     def test_an_alias_that_does_not_authenticate_is_still_no_authentication(self):
@@ -1575,7 +1576,8 @@ class FactoryAppTests(unittest.TestCase):
                                                          "s.mount('https://', None)\n"))
 
 
-DEEP_SUM = " + ".join(["x"] * 3000)
+# Deeper than any recursive walk (limit 1000), shallow enough for Python 3.11's parser (2989).
+DEEP_SUM = " + ".join(["x"] * 2900)
 
 
 class RecursionIsolationTests(unittest.TestCase):

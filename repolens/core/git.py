@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 from pathlib import Path
 from typing import Iterable
 
@@ -34,7 +34,7 @@ def run_git(root: Path | str, *args: str, input: str | bytes | None = None, chec
             timeout: float = 120, text: bool = True, errors: str = "surrogateescape") -> subprocess.CompletedProcess:
     """git in `root` with config that could run a command overridden, a clean environment and
     a timeout. Raises OSError/SubprocessError like `subprocess.run`."""
-    return subprocess.run(["git", *_SAFE_CONFIG, "-C", str(root), *args], input=input, capture_output=True,
+    return subprocess.run(["git", *_SAFE_CONFIG, "-C", str(root), *args], input=input, capture_output=True,  # noqa: S603, S607  # nosec B603 B607 - git from PATH, as the user runs it
                           text=text, check=check, timeout=timeout, env=git_env(),
                           **({"encoding": "utf-8", "errors": errors} if text else {}))
 

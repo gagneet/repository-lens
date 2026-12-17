@@ -33,7 +33,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,7 +62,7 @@ def _clear(target: Path) -> None:
 
 
 def _run(argv: list[str], s: DocsSettings, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(argv, cwd=s.root, env=env, capture_output=True, text=True,
+    return subprocess.run(argv, cwd=s.root, env=env, capture_output=True, text=True,  # noqa: S603  # nosec B603 - fixed argv, no shell
                           timeout=s.timeout_seconds)
 
 

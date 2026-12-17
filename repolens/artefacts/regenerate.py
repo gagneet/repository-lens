@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 import sys
 from pathlib import PurePosixPath
 
@@ -151,7 +151,7 @@ class Regenerator:
         regenerated copies, the hook used to print "run it before pushing" anyway.
         """
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # noqa: S603  # nosec B603 - argv from the repository's own repolens.toml, no shell
                 [interpreter, *command, "--check"], cwd=self.settings.root, capture_output=True,
                 text=True, encoding="utf-8", errors="replace",
                 timeout=self.settings.check_timeout_seconds,
@@ -343,7 +343,7 @@ class Regenerator:
         for command in commands:
             if not args.quiet:
                 print(f"regenerate_artifacts: running {' '.join(command)}")
-            result = subprocess.run(
+            result = subprocess.run(  # noqa: S603  # nosec B603 - argv from the repository's own repolens.toml, no shell
                 [self.interpreter_for(command), *command], cwd=self.settings.root,
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
             )

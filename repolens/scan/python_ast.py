@@ -562,7 +562,7 @@ def _parameters(fn: FunctionNode) -> list[tuple[ast.arg, ast.AST | None]]:
     args = fn.args
     positional = [*args.posonlyargs, *args.args]
     defaults: list[ast.AST | None] = [None] * (len(positional) - len(args.defaults)) + list(args.defaults)
-    return [*zip(positional, defaults), *zip(args.kwonlyargs, args.kw_defaults)]
+    return [*zip(positional, defaults, strict=True), *zip(args.kwonlyargs, args.kw_defaults, strict=True)]
 
 
 @dataclass(frozen=True)

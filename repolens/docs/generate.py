@@ -425,7 +425,7 @@ def _sql_tables(root: Path, graph: Graph, max_bytes: int) -> tuple[dict[str, dic
                     if (rewritten := postgres._parser_workaround(sql)) is None:
                         raise
                     expression = sqlglot.parse_one(rewritten, read="postgres")
-            except Exception:  # noqa: BLE001 - the scan already reported what does not parse
+            except Exception:  # noqa: BLE001, S112  # nosec B112 - the scan already reported what does not parse
                 continue
             kind = str(getattr(expression, "args", {}).get("kind") or "").upper()
             if not isinstance(expression, (exp.Create, exp.Alter, exp.Drop)) or kind != "TABLE":

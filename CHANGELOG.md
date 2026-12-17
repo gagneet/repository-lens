@@ -478,10 +478,21 @@ number: the tags `v0.4.0` to `v0.7.0` were cut from commits whose `__version__` 
   (`auth = [Depends(check)]` then `@app.post(..., dependencies=auth)`). A name the module
   binds exactly once, to a list or tuple literal, now resolves; a name bound more than once
   still reads as no dependency. repolens's own API was the false positive.
+- Deployment detection fails closed on a `package.json` that is not a JSON object or not
+  JSON at all. Both used to read as "parsed, no scripts", so a route file could be demoted to
+  undeployed. A 100,000-deep array only failed by accident on Python 3.12 (`RecursionError`);
+  Python 3.14 parses it.
 - `repolens.impact.__version__` was a second literal (`0.3.0`); it now re-exports
   `repolens.__version__`.
 - Two tests compared a resolved temporary root with an unresolved one and failed on macOS,
   where `/tmp` is a symlink.
+- The suite passes on Python 3.11 again: two fixtures used a 3000-term expression (3.11's
+  parser stops at 2989) and one used 3.12's `type X = ...` statement.
+- repolens's own code is clean under `ruff --select S,B,ASYNC` and bandit. `zip()` states
+  `strict=`, asserts that `python -O` strips became explicit `TypeError`s, and each
+  by-design subprocess call, deliberate `except: continue` and false positive carries a
+  `noqa`/`nosec` with its reason. The API's token dependency is named `verify_token`, so
+  repolens's own route check recognises it.
 - SHA-1/MD5 used for stable node ids and Mermaid ids pass `usedforsecurity=False`, so FIPS
   builds of Python accept them and bandit no longer reports them. The digests are unchanged.
 
@@ -591,6 +602,15 @@ number: the tags `v0.4.0` to `v0.7.0` were cut from commits whose `__version__` 
   baseline should run `repolens report --update-baseline` once after upgrading the pins,
   or its new ruff findings read as new. A workflow written by `repolens init --ci github`
   keeps its old pins until it is regenerated.
+- Python 3.14 is the development target: `.python-version` says 3.14, and the CI workflow
+  `repolens init --ci github` writes, and the CI example in `docs/installation.md`, use
+  Python 3.14 and `actions/*@v7`. 3.11 to 3.14 stay supported (`requires-python >=3.11`).
+  A workflow `init` wrote before keeps its Python version until it is regenerated.
+- The `test` extra adds `httpx2`, which Starlette 1.10+ uses for FastAPI's test client; `httpx`
+  stays for older Starlette. Reinstall the extra to lose the `StarletteDeprecationWarning`.
+- `repolens.toml` at the root of this repository scopes its own report to `repolens/`.
+- README: "Using it on another repository" covers one shared checkout run against other
+  repositories (setup, how the root and `--out` resolve, exit codes, `.gitignore`, CI pins).
 - A repository without `[scan] skip_parts` sees far fewer bandit findings: dependency
   directories are no longer scanned. Refresh the baseline to drop the stale ones.
 - The `stack` extra accepts `tree-sitter` up to 0.27 (was <0.26); the suite passes on

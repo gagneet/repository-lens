@@ -11,7 +11,7 @@ import copy
 import hashlib
 import importlib.util
 import shutil
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 from functools import lru_cache
 from importlib import metadata as package_metadata
 from pathlib import Path

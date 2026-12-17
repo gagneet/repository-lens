@@ -86,7 +86,7 @@ def _decorators(node: ast.AST) -> list[str]:
         target = dec.func if isinstance(dec, ast.Call) else dec
         try:
             names.append(ast.unparse(target))
-        except Exception:  # noqa: BLE001 - an exotic decorator is simply not one we skip on
+        except Exception:  # noqa: BLE001, S112  # nosec B112 - an exotic decorator is simply not one we skip on
             continue
     return names
 

@@ -148,14 +148,15 @@ venv's `python3` to the system interpreter, so an operating-system upgrade that 
 
 ```bash
 python3.14 -m venv --clear .venv
-.venv/bin/pip install -e '.[yaml,stack,api,test]' ruff
+.venv/bin/pip install -e '.[yaml,stack,api,test]' -r requirements-ci.txt
 .venv/bin/python -m unittest discover -s tests -q
 ```
 
 A pipx or `uv tool` install is the same: `pipx reinstall-all` or `uv tool install --reinstall` with the same arguments.
-Repository Lens runs on 3.11 to 3.14. On 3.14 the suite prints one
-`StarletteDeprecationWarning` from FastAPI's test client (Starlette wants `httpx2`). It comes
-from the dependencies, does not affect a run, and is left until FastAPI moves.
+Repository Lens runs on 3.11 to 3.14; the suite passes on 3.11.15 and 3.14.11. The `test`
+extra installs both `httpx2` (which Starlette 1.10 and later use for FastAPI's test client)
+and `httpx` (which earlier Starlette releases need), so no `StarletteDeprecationWarning` is
+printed on either.
 
 ## Bootstrap a target repository
 
@@ -175,10 +176,10 @@ data, not target application code, and artifact paths must remain inside the che
 Run the deterministic test suite and focused analysis in CI:
 
 ```yaml
-- uses: actions/checkout@v4
-- uses: actions/setup-python@v5
+- uses: actions/checkout@v7
+- uses: actions/setup-python@v7
   with:
-    python-version: '3.11'
+    python-version: '3.14'
 - run: python -m pip install -e '.[stack,api,test]'
 - run: python -m unittest discover -s tests -q
 - run: repolens analyze --check --out .repolens/analysis

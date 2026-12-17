@@ -35,7 +35,7 @@ import json
 import os
 import re
 import stat
-import subprocess
+import subprocess  # nosec B404 - argv lists only, never a shell
 import tempfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field

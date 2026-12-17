@@ -168,6 +168,8 @@ PROBES: list[tuple[str, dict[str, str | bytes], set[str]]] = [
     ("invalid UTF-8 Kubernetes YAML", known({"deploy/k8s.yaml": b"containers:\n  - \xff\xfe\n"}), NONE),
     ("a 5,000-deep JSON exec form", known({"Dockerfile": "FROM python\nCMD " + "[" * 5000 + "]" * 5000 + "\n"}), NONE),
     ("a 100,000-deep package.json", known({"package.json": "[" * 100_000 + "]" * 100_000}), NONE),
+    ("a package.json that is not JSON", known({"package.json": '{"scripts": {'}), NONE),
+    ("a package.json that is not an object", known({"package.json": "[]"}), NONE),
     ("a supervisor continuation before any key", known({"deploy/s.conf": "[program:a]\n  continued\ncommand=uvicorn legacy.server:app\n"}), NONE),
     ("a shell script with an unbalanced quote", known({"deploy/run.sh": 'echo "\n' + "uvicorn legacy.server:app\n" * 60}), NONE),
     # Compose YAML the line reader cannot follow blocks (A-DEP-1); common shapes still read.
