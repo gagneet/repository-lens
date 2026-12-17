@@ -651,13 +651,15 @@ def build_architecture(analysis: Analysis, groups: dict[str, FeatureGroup], max_
         served = [e for e in g.endpoints if index.status.get(e) == "served"]
         code = [p for p, layer in g.files.items() if layer != "frontend"]
         if g.pages or frontend:
-            sections["frontend"].append(f'    f{n}["{flow_label(f"{g.name}: {_plural(len(g.pages), "page")}, {_plural(len(frontend), "file")}")}"]')
+            label = flow_label(f"{g.name}: {_plural(len(g.pages), 'page')}, {_plural(len(frontend), 'file')}")
+            sections["frontend"].append(f'    f{n}["{label}"]')
         if g.endpoints:
             unserved = len(g.endpoints) - len(served)
             text = f"{g.name}: {_plural(len(served), 'endpoint')}" + (f", {unserved} unserved" if unserved else "")
             sections["api"].append(f'    a{n}["{flow_label(text)}"]')
         if code:
-            sections["code"].append(f'    c{n}["{flow_label(f"{g.name}: {_plural(len(code), "file")}")}"]')
+            label = flow_label(f"{g.name}: {_plural(len(code), 'file')}")
+            sections["code"].append(f'    c{n}["{label}"]')
     titles = {"frontend": "Pages and clients", "api": "API", "code": "Code"}
     for key, nodes in sections.items():
         if nodes:

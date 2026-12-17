@@ -31,8 +31,8 @@ There is no lint config in `pyproject.toml`. `requirements-ci.txt` pins ruff/ban
 Its comments cover both this checkout and a vendored copy (a consumer typically keeps one at
 `tools/repolens`). The package version lives only in `repolens/__init__.py`;
 `pyproject.toml` reads it through `[tool.setuptools.dynamic]`, so a release bumps that one
-line (`docs/installation.md`, "Building a release"; the tags up to `v0.4.0` all carry
-`0.3.0`, which is the drift that closes). Pydantic model docstrings in
+line (`docs/installation.md`, "Building a release"; the tags `v0.2.0`–`v0.7.0` all carry
+`0.3.0`, and `v0.8.0` is the first tag that matches its own number). Pydantic model docstrings in
 `api/app.py` become OpenAPI descriptions, so editing them also needs `repolens api
 export`. Record user-visible changes and upgrade notes in `CHANGELOG.md`. Doc sections a release removes go
 under `docs/history/`, verbatim except that identifiers of other repositories are generalised.

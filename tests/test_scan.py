@@ -12,6 +12,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from collections import defaultdict
 from pathlib import Path
 
@@ -375,6 +376,17 @@ class RunnerTests(unittest.TestCase):
                 del os.environ["REPOLENS_TOOLS_BIN"]
                 repo.close()
         self.assertEqual((finding.rule, finding.file), ("bandit/could-not-scan", "a.py"))
+
+    def test_bandit_skips_the_scan_defaults_when_none_are_configured(self):
+        repo = Repo({"a.py": "x = 1\n"})
+        self.addCleanup(repo.close)
+        ctx = runner.Context(load_config(str(repo.root)), merge(runner.DEFAULTS, {}))
+        done = subprocess.CompletedProcess([], 0, stdout='{"errors": [], "results": []}')
+        with mock.patch.object(runner.subprocess, "run", return_value=done) as run, \
+                mock.patch.object(ctx, "executable", return_value="bandit"):
+            runner._bandit(ctx)
+        argv = run.call_args.args[0]
+        self.assertIn("*/.venv/*", argv[argv.index("-x") + 1].split(","))
 
 
 class GateSurfaceTests(unittest.TestCase):
@@ -1362,6 +1374,31 @@ class DependencyAliasTests(unittest.TestCase):
 
     def test_a_scheme_that_does_not_raise_authenticates_nothing(self):
         self.assertIn("security/unauthenticated-mutation-route", self.rules["POST /optional-scheme"])
+
+    def test_a_dependency_list_bound_to_a_name_authenticates(self):
+        routes = """
+            from fastapi import Depends, FastAPI
+            from app.deps import get_current_user
+
+            def create_app():
+                app = FastAPI()
+                auth = [Depends(get_current_user)]
+                maybe = [Depends(get_current_user)]
+                maybe = []
+
+                @app.post("/named", dependencies=auth)
+                def named(data: dict):
+                    return data
+
+                @app.post("/rebound", dependencies=maybe)
+                def rebound(data: dict):
+                    return data
+                return app
+        """
+        rules = _rules_by_route(_scan({"app/__init__.py": "", "app/deps.py": ALIAS_DEPS,
+                                       "app/main.py": routes}))
+        self.assertNotIn("security/unauthenticated-mutation-route", rules["POST /named"])
+        self.assertIn("security/unauthenticated-mutation-route", rules["POST /rebound"])
 
     def test_an_alias_reexported_by_a_package_resolves(self):
         rules = _rules_by_route(_scan({

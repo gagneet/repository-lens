@@ -90,16 +90,18 @@ The version has one home, `repolens/__init__.py`. `pyproject.toml` declares
 `repolens --version`, the provenance stamp in every report and the API's OpenAPI
 version cannot disagree.
 
-That matters here for a reason the tags record: `v0.2.0`, `v0.3.0` and `v0.4.0` all point
-at commits whose `__version__` is `0.3.0`, so a wheel built from any of them is named
+That matters here for a reason the tags record: `v0.2.0` through `v0.7.0` all point at
+commits whose `__version__` is `0.3.0`, so a wheel built from any of them is named
 `repolens-0.3.0`, and a report produced by the newest one is stamped with the oldest
-number. Three releases cannot be told apart by anything the tool itself prints. Nothing
-retroactively fixes those tags; step 1 below is what stops the next one repeating it.
+number. Those releases cannot be told apart by anything the tool itself prints. Nothing
+retroactively fixes those tags (a moved public tag is worse than a recorded one); `v0.8.0`
+is the first tag whose commit carries its own number, and step 1 below keeps it that way.
+`tests/test_provenance.py` fails when `CHANGELOG.md` has no section for `__version__`.
 
 Releasing:
 
 1. Bump `__version__` in `repolens/__init__.py`. The next release is the first that can
-   be identified from its own output, so it should be numbered past `v0.4.0`.
+   be identified from its own output, and must be numbered past the newest tag.
 2. Move the `[Unreleased]` section of [CHANGELOG.md](../CHANGELOG.md) under the new
    number, with upgrade notes, and move any documentation section the release removed
    into `docs/history/` verbatim.
@@ -245,7 +247,7 @@ directory:
   "schema": 1,
   "name": "repolens",
   "upstream": "https://github.com/<owner>/repository-lens",
-  "version": "0.3.0",
+  "version": "0.8.0",
   "commit": "<40-hex upstream commit SHA>",
   "tree": "<40-hex git tree hash of that commit's root: git rev-parse <commit>^{tree}>",
   "path": "tools/repolens",

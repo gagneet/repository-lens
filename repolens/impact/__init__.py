@@ -1,5 +1,6 @@
 """Standalone, read-only repository impact tracing."""
 
+from .. import __version__
 from .config import Config
 from .model import Edge, Graph, Issue, Node
 from .query import ImpactResult, impact, search
@@ -9,5 +10,3 @@ __all__ = [
     "Config", "Edge", "Graph", "ImpactResult", "Issue", "Node",
     "impact", "scan_repository", "search",
 ]
-
-__version__ = "0.3.0"

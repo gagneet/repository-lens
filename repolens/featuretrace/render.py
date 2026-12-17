@@ -23,7 +23,7 @@ def safe_id(text: str) -> str:
     safe = re.sub(r"[^A-Za-z0-9]", "_", text)
     if len(safe) <= 60:
         return "n_" + safe
-    digest = hashlib.md5(text.encode()).hexdigest()[:8]
+    digest = hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()[:8]
     return "n_" + safe[:51] + "_" + digest
 
 

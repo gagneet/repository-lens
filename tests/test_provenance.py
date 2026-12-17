@@ -16,6 +16,14 @@ HAS_STACK = javascript.available() and importlib.util.find_spec("sqlglot") is no
 
 
 class ProvenanceTests(unittest.TestCase):
+    def test_the_changelog_has_a_section_for_this_version(self):
+        changelog = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn(f"\n## [{__version__}] - ", changelog)
+
+    def test_the_impact_package_reports_the_same_version(self):
+        from repolens import impact
+        self.assertEqual(impact.__version__, __version__)
+
     def test_build_records_version_source_hash_and_extras(self):
         build = tool_build()
         self.assertEqual(build["version"], __version__)

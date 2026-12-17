@@ -45,7 +45,7 @@ from .core.files import SkipRule
 
 #: Scanner versions the generated CI workflow pins. A baseline is only comparable with
 #: the scanner versions that produced it.
-SCANNER_PINS = {"ruff": "0.16.7", "bandit": "1.9.4", "pdoc": "16.0.0"}
+SCANNER_PINS = {"ruff": "0.17.8", "bandit": "1.9.4", "pdoc": "16.0.0"}
 
 GITIGNORE_LINES = (
     "# repolens build output. Baselines and the digests in .repolens/ ARE committed.",

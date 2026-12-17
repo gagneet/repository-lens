@@ -46,6 +46,7 @@ from ..core.findings import (PRIORITIES, BaselineError, Finding, ToolRun, load_b
                              to_sarif, write_baseline)
 from ..core.git import is_modified, run_git
 from ..provenance import describe_build, tool_build
+from ..scan.settings import DEFAULTS as SCAN_DEFAULTS
 
 DEFAULTS: dict[str, Any] = {
     "title": "repolens report",
@@ -465,7 +466,8 @@ def _ruff(ctx: Context) -> list[Finding]:
 
 def _bandit(ctx: Context) -> list[Finding]:
     exe = ctx.executable("bandit")
-    skip = merge({"skip_parts": []}, ctx.cfg.section("scan"))["skip_parts"]
+    # The [scan] defaults, not []: an unconfigured repository must not have bandit read .venv.
+    skip = merge({"skip_parts": SCAN_DEFAULTS["skip_parts"]}, ctx.cfg.section("scan"))["skip_parts"]
     proc = subprocess.run([exe, "-r", *ctx.python_roots(), "-f", "json", "-q",
                            "-x", ",".join(f"*/{p}/*" for p in skip)],
                           cwd=ctx.root, capture_output=True, text=True, timeout=900)

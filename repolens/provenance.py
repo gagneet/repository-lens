@@ -77,7 +77,7 @@ def _tool_build() -> dict:
 
 
 def describe_build(build: dict | None = None) -> str:
-    """One line: `repolens 0.3.0 bc0a10a3f1e2+dirty source 7f095c20791e extras sqlglot,tree-sitter`."""
+    """One line: `repolens 0.8.0 bc0a10a3f1e2+dirty source 7f095c20791e extras sqlglot,tree-sitter`."""
     build = build or tool_build()
     commit = (build.get("commit") or "")[:12] or "no-git"
     dirty = "+dirty" if build.get("dirty") else ""

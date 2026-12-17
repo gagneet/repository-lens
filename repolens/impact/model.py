@@ -150,5 +150,5 @@ class Graph:
 
 def stable_id(kind: str, value: str) -> str:
     """Deterministic node id `<kind>:<14 hex digits of SHA-1>` for a kind and its natural key."""
-    digest = hashlib.sha1(f"{kind}:{value}".encode("utf-8")).hexdigest()[:14]
+    digest = hashlib.sha1(f"{kind}:{value}".encode(), usedforsecurity=False).hexdigest()[:14]
     return f"{kind}:{digest}"

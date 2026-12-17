@@ -21,3 +21,4 @@ written says so in its status and names the question.
 |---|---|
 | [`lessons-tool.md`](lessons-tool.md) | the lessons-learnt catalogue as a report tool |
 | [`sarif-commands.md`](sarif-commands.md) | `[report] sarif_commands` |
+| [`dependency-upgrades.md`](dependency-upgrades.md) | dependency caps the 0.8.0 audit held back |
